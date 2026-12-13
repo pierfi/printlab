@@ -19,6 +19,7 @@ uv run pytest -q
 - [`docs/conventions.md`](docs/conventions.md) — sintesi operativa delle convenzioni
 - [`docs/lab-workflow.md`](docs/lab-workflow.md) — flusso con il laboratorio
 - [`docs/RESEARCH.md`](docs/RESEARCH.md) — ricerche aperte
+- [`proposals/README.md`](proposals/README.md) — statuto delle proposals: come entrano nel repo le idee di chatbot e persone esterne
 
 ## Ringraziamenti e ispirazioni
 

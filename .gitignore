@@ -2,6 +2,9 @@
 experiments/
 _archive/
 
+# istruzioni di Claude Code valide solo su questa macchina
+CLAUDE.local.md
+
 # Python / uv
 __pycache__/
 *.py[cod]
