@@ -1,0 +1,26 @@
+# Flusso con il laboratorio (Fase 1)
+
+> Dal documento Notion *06 · Fase 1 — Calibrazione della catena con il laboratorio*. I numeri dei passi corrispondono alle cartelle dell'esperimento (`experiments/CAL-01/02_sheet_v0/` …).
+
+| Passo | Chi | Cosa | Comando | Milestone |
+|---|---|---|---|---|
+| 1 | Piero | Fissa la catena: carta, chimica, stesura, lampada 365 nm e distanza, lavaggio, asciugatura | `printlab init CAL-01 --process cyanotype` | M1 |
+| 2a | Tool | Genera il foglio di calibrazione A4: marker, scala 21 gradini, pellicola vuota, foto di prova non corretta, etichetta, R di controllo | `printlab sheet CAL-01` | M2 |
+| 2b | Laboratorio | Stampa su pellicola: 100 %, senza gestione colore, **senza specchiare** | `printlab labcard CAL-01 --kind print` | M2 |
+| 3 | Piero | Trova il tempo base con il test a strisce (giudizio visivo dopo 24 h) | `printlab basetime …` (opzionale) | M6 |
+| 4 | Piero | Espone la scala al tempo base, con margine di carta coperto | — | — |
+| 5 | Laboratorio | Scansione di misura: RGB 16 bit, 600 dpi, nessuna correzione automatica, margini inclusi | `printlab labcard CAL-01 --kind scan` | M2 |
+| 6 | Tool | Misura i gradini, calcola la curva, diagnostica | `printlab measure` + `printlab fit` | M3, M4 |
+| 7a | Tool | Genera scala corretta e foto di prova corretta | `printlab sheet CAL-01 --profile …` | M5 |
+| 7b | Laboratorio | Stampa con le stesse impostazioni | `labcard --kind print` | M2 |
+| 8 | Piero | Espone la verifica | — | — |
+| 9a | Laboratorio | Scansione di verifica (insieme alla stampa v0) | `labcard --kind scan` | M2 |
+| 9b | Tool | Confronta, accetta o raffina, salva il profilo `cyanotype-v1` | `printlab verify` / `refine` / `promote` | M6 |
+
+## Visite al laboratorio
+
+- **Visita 1** (dopo M2): consegna del foglio v0 e della scheda di stampa; domande di R8 (stampante, pellicola, ppi, 16 bit, preset).
+- **Visita 2**: scansione della scala esposta (passo 5); domande di R4 (scanner, software, correzioni).
+- **Visita 3** (dopo M5): stampa del foglio corretto (passo 7b).
+
+Ogni ciclo dura giorni (24 h di asciugatura): tutto ciò che si può verificare si verifica prima sul laboratorio virtuale (`printlab.sim`).
