@@ -4,6 +4,5 @@
 # Corpo (dopo una riga vuota): cosa è cambiato e perché, non come (lo dice il
 # diff). Se cambia una formula, indica la sezione di MATH.md aggiornata.
 # Valori provvisori e domande per Piero, se ce ne sono.
-# Trailer: nei commit scritti da Claude, ultima riga, dopo una riga vuota:
-#   Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+# Nessuna riga Co-Authored-By di Claude.
 # Le righe che iniziano con # vengono ignorate.
