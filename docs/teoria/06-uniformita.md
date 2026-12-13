@@ -34,6 +34,18 @@ Simulazione (R-14, 21 gradini su 168 mm): un gradiente di 0,03 si annulla del tu
 
 Per la componente pari serve una misura diretta: una striscia a **mezzotono costante** (`p = 128/255`) larga quanto le scale. Se l'esposizione fosse uniforme, il suo profilo lungo x sarebbe piatto; una curvatura (per esempio un fit quadratico) misura la vignettatura. Il mezzotono si sceglie perché lì la stampa è più sensibile alle variazioni d'esposizione: negli estremi la risposta satura e nasconde le differenze.
 
+## Quanto si sposta un gradino
+
+Un errore di dose non sposta tutti i gradini allo stesso modo. La luce che arriva alla carta è la dose della lampada filtrata dalla pellicola, proporzionale a `1 − p` (zone chiare del positivo = pellicola densa = poca luce). Una variazione relativa `δ` della lampada cambia quindi la dose di `δ·(1 − p)`, e la stampa la traduce in tono attraverso la pendenza della risposta `f'(p)`:
+
+```
+Δy ≈ δ · (1 − p) · f'(p)
+```
+
+Nei gradini saturi (`f'` ≈ 0: blu pieno o bianco carta) la stessa lampada storta non lascia traccia; nei mezzitoni ripidi si vede di più. Per questo la stima di `U` usa solo i gradini "attivi" (`0,05 ≤ y ≤ 0,95`) e pesa ogni differenza `u_i` con la sua sensibilità: il modello `u_i = s_i · (a + b·Δx_i)`, con `s_i = (1 − p_i) f'(p_i)`, separa la pendenza lungo x (`b`) dalla differenza tra le due righe (`a`). Senza questo peso un gradiente orizzontale sporcherebbe anche la stima del gradiente verticale (MATH §2.4).
+
+Sul laboratorio virtuale (R-14, M4) lo scenario regolare resta sotto 0,003 in tutte e tre le stime, anche con scansioni rumorose; la soglia 0,03 corrisponde a circa ±3,5 % di dose da un capo all'altro della scala, o al 7 % in meno ai bordi per la vignettatura.
+
 ## In pratica
 
 Se il report segnala disuniformità: allontanare la lampada (l'uniformità migliora con la distanza, al prezzo di tempi più lunghi), centrare il foglio sotto la sorgente, oppure limitare le stampe all'area utile.
@@ -42,4 +54,5 @@ Se il report segnala disuniformità: allontanare la lampada (l'uniformità migli
 
 - Geometria simmetrica delle scale e striscia `UNIFORMITY`: [`targets/sheet.py`](../../src/printlab/targets/sheet.py).
 - Simulazione: [`docs/research/scripts/r14_dual_wedge.py`](../research/scripts/r14_dual_wedge.py).
-- Diagnosi `NONUNIFORM_EXPOSURE`: M4.
+- Stima dei gradienti e diagnosi `NONUNIFORM_EXPOSURE`: [`calibrate/diagnose.py`](../../src/printlab/calibrate/diagnose.py) (`uniformity`).
+- Scenari `uneven-lamp` e `vignetting`: [`sim/scenarios.py`](../../src/printlab/sim/scenarios.py).

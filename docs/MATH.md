@@ -90,11 +90,20 @@ Le due letture si salvano **sempre separate** nelle misure e nel profilo (`data`
 
 Se `|U| · larghezza_scala` supera una soglia (default 0,03 in unità `y`, provvisoria: R-14), il report segnala "esposizione disuniforme" (Notion, risoluzione problemi). La media A/B compensa al primo ordine un gradiente lineare. Nella regressione entrano solo i gradini con `0,05 ≤ y ≤ 0,95`: quelli saturi (blu pieno o carta) non vedono la differenza di esposizione e diluirebbero `U`.
 
-`NONUNIFORM_EXPOSURE` scatta se supera 0,03 almeno una delle tre stime:
+In pratica `U` si stima con il modello fisico (M4). Un errore relativo di dose `δ` sposta un gradino di `Δy ≈ δ · s_i`, con sensibilità `s_i = (1 − p_i) · f'(p_i)`: la luce passa attraverso la pellicola (`1 − p`) e poi attraverso la pendenza della risposta. Con `δ = a + b·x` tra le due letture dello stesso gradino:
 
 ```
-gradiente laterale     |U| · L              L = larghezza della scala (mezzo intervallo di x^A − x^B)
-gradiente verticale    |media(u_i)|         la riga A più o meno esposta della riga B
+u_i = s_i · (a + b · Δx_i)        Δx_i = x_i^A − x_i^B; minimi quadrati sui gradini attivi
+s̄   = mediana(s_i)                sensibilità di un gradino tipico
+```
+
+`a` è la differenza di dose tra la riga A e la riga B (gradiente verticale), `b` la pendenza della dose lungo x. Regredire `u` direttamente su `Δx` mescolerebbe le due cose: `s_i` non è simmetrico, e un gradiente orizzontale sposterebbe anche la media di `u`.
+
+`NONUNIFORM_EXPOSURE` scatta se supera 0,03 almeno una delle tre stime, tutte in unità `y`:
+
+```
+gradiente laterale     |b| · L · s̄          L = larghezza della scala (metà dell'intervallo di Δx)
+gradiente verticale    |a| · s̄              la riga A più o meno esposta della riga B
 vignettatura           |c₂| · (L_s/2)²      c₂ = termine quadratico della parabola y(x) sulla striscia UNIFORMITY
                                             (x centrato, L_s = lunghezza della striscia): centro contro bordi
 ```

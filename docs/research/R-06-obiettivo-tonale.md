@@ -17,7 +17,7 @@ Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 
 
 ## Ipotesi non verificate
 
-- **CyanoLUT linearizza verso il canale rosso** (così dice PLAN §3). La ricerca web del 13/12/2026 non lo trovava; Piero ha confermato che esiste: [repository](https://github.com/alareta/CyanoLUT) (MIT, `index.html`), [articolo](https://www.alternativephotography.com/calibrating-negatives-cyanotype/), [versione online](https://cyanolut.vercel.app/). Lo studio del codice è in R1 (M4).
+- ~~CyanoLUT linearizza verso il canale rosso~~: **falso**, verificato in R-01. CyanoLUT misura nel rosso, ma rende lineare la **densità** `−log₁₀(R)` rispetto al valore del negativo. (Nota storica: PLAN §3 lo dava per lineare nel rosso.) La ricerca web del 13/12/2026 non lo trovava; Piero ha confermato che esiste: [repository](https://github.com/alareta/CyanoLUT) (MIT, `index.html`), [articolo](https://www.alternativephotography.com/calibrating-negatives-cyanotype/), [versione online](https://cyanolut.vercel.app/). Lo studio del codice è in R1 (M4).
 - PDN (Nelson) e Reeder & Anderson: non verificato da fonti primarie. Piero non ha i libri: per decisione di Piero (13/12/2026) R6 non resta bloccata su questo, si decide con la prima scansione reale.
 - Differenza visiva attesa: una scansione senza gestione colore è codificata in gamma (≈ sRGB, ipotesi R4). Il valore codificato è già una scala quasi percettiva, per cui "lineare nel rosso codificato" dovrebbe stare **vicino** a "lineare in `L*` del canale rosso", con differenze maggiori nelle ombre. Rispetto a `L*` del colore reale (blu di Prussia) la differenza non è stimabile senza scansioni reali.
 
@@ -46,3 +46,9 @@ Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 
 ## Da chiedere a Piero / al laboratorio
 
 Risposte di Piero (13/12/2026): CyanoLUT esiste (link sopra); i libri non sono disponibili; si tiene il default "lineare nel rosso" e si decide in M4 con la prima scansione reale. Niente di aperto per la prima parte.
+
+## Seconda parte (M4, 13/12/2026)
+
+- **Confronto con CyanoLUT sugli stessi dati (R-01).** Le due correzioni stimano la stessa catena e differiscono solo per l'obiettivo. Stampata, la versione "densità lineare" esce più scura nei mezzitoni: `y ≈ 0,38` contro `0,50` a `p = 0,5`. Le curve differiscono fino a 0,09.
+- **Rumore misurato sul laboratorio virtuale.** Con il nuovo `σ` della scala doppia (MATH §5.3), lo scenario regolare ha `σ ≈ 0,002` e 20/20 gradini separabili; la correzione prevista rispetta le soglie simulate (MAE ≤ 0,01, E_max ≤ 0,03). Il simulatore però non modella la disuniformità della stesura, che sulla carta vera alzerà `σ`: le soglie reali restano quelle provvisorie della tabella.
+- **Default invariato** (`red`, `linear`): la decisione finale resta legata alla prima stampa reale. Proposta per quel momento: stampare la stessa foto con l'obiettivo di default e con `--target gamma` (o con un obiettivo in densità, se l'utente lo vuole: R-01) e scegliere a vista, poi ADR.

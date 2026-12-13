@@ -197,7 +197,9 @@ def reading_noise(
     return max(s / span, floor), "pixel"
 
 
-def _slope(response: Response, h: float = 0.01) -> Callable[[FloatArray], FloatArray]:
+def response_slope(response: Response, h: float = 0.01) -> Callable[[FloatArray], FloatArray]:
+    """``f'(p)`` by central differences (one-sided at the ends)."""
+
     def d(p: FloatArray) -> FloatArray:
         lo, hi = np.clip(p - h, 0, 1), np.clip(p + h, 0, 1)
         return (response(hi) - response(lo)) / (hi - lo)
@@ -222,7 +224,7 @@ def fit_measurements(meas: SheetMeasurements, target: TargetSpec = LINEAR) -> We
     w = np.array([nr.reading.w for nr in readings])
     response = fit_response(p, y, w)
     span = abs(refs.m_white - refs.m_dmax)
-    sigma, sigma_source = reading_noise(readings, span, _slope(response))
+    sigma, sigma_source = reading_noise(readings, span, response_slope(response))
     p_codes, y_merged, _ = merge_duplicates(p, y, w)
     lut = invert(response, target)
     predicted_y = response(lut(p_codes))

@@ -6,7 +6,7 @@ from typing import Final, Literal
 
 import numpy as np
 
-from printlab.calibrate.fit import ACTIVE_Y, WedgeFit
+from printlab.calibrate.fit import ACTIVE_Y, WedgeFit, response_slope
 from printlab.core.metrics import LOW_RANGE_THRESHOLD, PLATEAU_BLUE_WARN_FRACTION, PlateauZone
 from printlab.model.profile import Diagnostic
 
@@ -131,22 +131,34 @@ class Uniformity:
 
 
 def uniformity(fit: WedgeFit) -> Uniformity:
+    """Exposure errors in ``y`` units (MATH §2.4).
+
+    A relative dose change ``δ`` moves a step by ``Δy ≈ δ · s_i`` with sensitivity
+    ``s_i = (1 − p_i) f'(p_i)``. With ``δ = a + b·x`` between the two readings of step ``i``:
+    ``u_i = s_i · (a + b · Δx_i)``, fitted by least squares on the active steps. ``a`` is the
+    dose difference between the rows A and B (vertical gradient), ``b`` the dose slope along x.
+    Both are reported as the ``Δy`` of a typical active step (``s̄ = mediana(s_i)``):
+    ``|b|·L·s̄`` across the wedge width ``L`` and ``|a|·s̄`` between the rows.
+    """
+    slope = response_slope(fit.response)
     by = {(nr.reading.wedge, nr.reading.index): nr for nr in fit.readings}
     rows = []
     for (wedge, i), a in by.items():
         if wedge != "A" or ("B", i) not in by:
             continue
         b = by[("B", i)]
-        mean_y = (a.y + b.y) / 2
-        if UNIFORMITY_ACTIVE[0] <= mean_y <= UNIFORMITY_ACTIVE[1]:
-            rows.append((a.reading.x_mm - b.reading.x_mm, a.y - b.y))
+        if UNIFORMITY_ACTIVE[0] <= (a.y + b.y) / 2 <= UNIFORMITY_ACTIVE[1]:
+            rows.append((a.reading.x_mm - b.reading.x_mm, a.p, a.y - b.y))
     gx = gy = None
     if len(rows) >= MIN_ACTIVE_STEPS:
-        dx, u = np.array(rows).T
-        if np.ptp(dx) > 0:
-            slope = float(np.polyfit(dx, u, 1)[0])
-            gx = abs(slope) * float(np.ptp(dx)) / 2  # |U| · wedge width (MATH §2.4)
-        gy = abs(float(np.mean(u)))
+        dx, p, u = np.array(rows).T
+        sens = (1 - p) * slope(p)
+        typical = float(np.median(sens))
+        design = np.column_stack([sens, sens * dx])
+        if typical > 0 and np.linalg.matrix_rank(design) == 2:
+            (coef_a, coef_b), *_ = np.linalg.lstsq(design, u, rcond=None)
+            gx = abs(float(coef_b)) * float(np.ptp(dx)) / 2 * typical
+            gy = abs(float(coef_a)) * typical
     odd = even = None
     strip = fit.uniformity
     if len(strip) >= 3:
