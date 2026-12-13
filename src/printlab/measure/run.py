@@ -36,7 +36,10 @@ _MEASURED_KINDS: Final[dict[str, ReadingKind]] = {
     "wedge": "wedge",
     "ref_dmax": "ref_dmax",
     "ref_ink": "ref_ink",
+    "ref_paper": "ref_paper",
 }
+PAPER_EXPOSED_RATIO: Final = 0.5
+"""REF_PAPER closer to REF_DMAX than this fraction of the DMAX→INK span → it was not covered."""
 
 
 @dataclass(frozen=True)
@@ -64,9 +67,12 @@ def _rect(patch: Patch) -> RectMM:
 
 
 def zones(layout: SheetLayout, paper: RectMM | None = None) -> list[Zone]:
-    """Every zone to measure: wedge steps, references, uniformity segments, paper margin."""
+    """Every zone to measure: wedge steps, references, uniformity segments, paper. ``paper``,
+    if given, replaces the sheet's own REF_PAPER zone (e.g. a paper margin outside the film)."""
     out: list[Zone] = []
     for patch in layout.patches:
+        if patch.kind == "ref_paper" and paper is not None:
+            continue
         if patch.kind in _MEASURED_KINDS:
             out.append(
                 Zone(
@@ -211,9 +217,19 @@ def measure_sheet(
             "Valori saturati (0 o fondo scala) in: " + ", ".join(clipped) + ". Possibile "
             "correzione automatica dello scanner: chiedi una scansione senza correzioni."
         )
-    if paper is None:
+    by_kind = {r.kind: r for r in readings if r.kind.startswith("ref_")}
+    paper_r, dmax_r, ink_r = (by_kind.get(k) for k in ("ref_paper", "ref_dmax", "ref_ink"))
+    if paper_r is None:
         warnings.append(
-            "Manca la zona del margine di carta (REF_PAPER, opzione --paper): la normalizzazione "
-            "userà REF_INK, che non è il bianco vero della carta (MATH §3.4)."
+            "Manca la zona del bianco carta (REF_PAPER): la normalizzazione userà REF_INK, che "
+            "non è il bianco vero della carta (MATH §3.4)."
         )
+    elif dmax_r is not None and ink_r is not None and ink_r.m != dmax_r.m:
+        ratio = (paper_r.m - dmax_r.m) / (ink_r.m - dmax_r.m)
+        if ratio < PAPER_EXPOSED_RATIO:
+            warnings.append(
+                "REF_PAPER è quasi blu come REF_DMAX: il riquadro non era coperto dal cartoncino "
+                "durante l'esposizione. Il bianco carta non è misurabile: la normalizzazione userà "
+                "REF_INK."
+            )
     return SheetReadings(loc, readings, todo, warnings)

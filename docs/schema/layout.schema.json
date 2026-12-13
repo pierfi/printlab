@@ -132,6 +132,7 @@
             "wedge",
             "ref_dmax",
             "ref_ink",
+            "ref_paper",
             "uniformity",
             "blank_film",
             "photo",

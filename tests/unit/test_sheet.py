@@ -45,7 +45,7 @@ def test_a4_pixel_size(ppi: int, shape: tuple[int, int]) -> None:
 def test_wedge_and_reference_values_in_file_match_layout(sheet150) -> None:  # type: ignore[no-untyped-def]
     lay = sheet150.layout
     measured = [p for p in lay.patches if p.p is not None]
-    assert len(measured) == 2 * 21 + 4
+    assert len(measured) == 2 * 21 + 5  # wedges, UNIFORMITY, DMAX, INK, PAPER, BLANK_FILM
     for patch in measured:
         if patch.kind == "blank_film":  # its centre holds a cell separator: check a cell corner
             r = patch.rect

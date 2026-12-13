@@ -29,7 +29,7 @@ Ogni stampa ha un suo bianco carta e un suo Dmax. Per confrontare stampe diverse
 y = (m − m_Dmax) / (m_paper − m_Dmax)
 ```
 
-`m_Dmax` è il blu ottenuto attraverso la pellicola trasparente (`REF_DMAX`); `m_paper` è il bianco della carta **non esposta**, cioè il margine coperto durante l'esposizione (`REF_PAPER`). Il quadrato `REF_INK` (inchiostro massimo) misura invece il bianco **ottenuto** attraverso la pellicola: se è sensibilmente sotto `m_paper`, l'inchiostro lascia passare troppo UV.
+`m_Dmax` è il blu ottenuto attraverso la pellicola trasparente (`REF_DMAX`); `m_paper` è il bianco della carta **non esposta**, cioè il riquadro coperto da un cartoncino durante l'esposizione (`REF_PAPER`). Il quadrato `REF_INK` (inchiostro massimo) misura invece il bianco **ottenuto** attraverso la pellicola: se è sensibilmente sotto `m_paper`, l'inchiostro lascia passare troppo UV.
 
 ## Misurare una zona: mediana e MAD
 

@@ -8,7 +8,7 @@
 | 2a | Tool | Genera il foglio di calibrazione A4: marker, scala 21 gradini, pellicola vuota, foto di prova non corretta, etichetta, R di controllo | `printlab sheet CAL-01` | M2 |
 | 2b | Laboratorio | Stampa su pellicola: 100 %, senza gestione colore, **senza specchiare** | `printlab labcard CAL-01 --kind print` | M2 |
 | 3 | Piero | Trova il tempo base con il test a strisce (giudizio visivo dopo 24 h) | `printlab basetime …` (opzionale) | M6 |
-| 4 | Piero | Espone la scala al tempo base, con margine di carta coperto | — | — |
+| 4 | Piero | Espone la scala al tempo base, con il riquadro `REF_PAPER` coperto da un cartoncino | — | — |
 | 5 | Laboratorio | Scansione di misura: RGB 16 bit, 600 dpi, nessuna correzione automatica, margini inclusi | `printlab labcard CAL-01 --kind scan` | M2 |
 | 6 | Tool | Misura i gradini, calcola la curva, diagnostica | `printlab measure` + `printlab fit` | M3, M4 |
 | 7a | Tool | Genera scala corretta e foto di prova corretta | `printlab sheet CAL-01 --profile …` | M5 |
@@ -20,12 +20,12 @@
 ## Passo 6 in pratica: la misura
 
 ```bash
-uv run printlab measure CAL-01 /percorso/scansione.tif --paper "20,-15,170,8"
+uv run printlab measure CAL-01 /percorso/scansione.tif
 ```
 
 - La scansione viene **copiata** in `05_scan_v0/` e non viene mai modificata; il manifest ne registra l'hash.
-- `--paper x,y,l,h` indica dove sta il margine di carta coperto dal cartoncino durante l'esposizione (passo 4): un rettangolo in mm nel riferimento del foglio, con l'origine nell'angolo in alto a sinistra della stampa, x verso destra e y verso il basso. I valori negativi stanno fuori dalla pellicola. L'esempio indica una striscia larga 170 mm che va da 15 mm a 7 mm sopra il bordo superiore. Senza `--paper` la normalizzazione usa `REF_INK` e lo segnala.
-- In `06_profile_v0/` escono `measurements.json`, con le letture grezze di ogni zona e le scale A e B separate, e `overlay.png`. **L'overlay va guardato**: il contorno magenta deve coincidere con i bordi della stampa, i rettangoli verdi stare dentro i gradini, quello azzurro sul margine di carta. Quelli arancioni sono zone con polvere o graffi, quelli rossi zone saturate.
+- Il bianco della carta si misura nel riquadro `REF_PAPER`, che durante l'esposizione (passo 4) va coperto con un cartoncino appoggiato sul vetro. Se il cartoncino manca, il riquadro esce blu e la misura lo segnala. Se invece la carta è più grande della pellicola e si è coperto un margine fuori dalla pellicola, lo si può indicare con `--paper x,y,l,h`: un rettangolo in mm nel riferimento del foglio, con l'origine nell'angolo in alto a sinistra della stampa, x verso destra e y verso il basso, valori negativi fuori dalla pellicola.
+- In `06_profile_v0/` escono `measurements.json`, con le letture grezze di ogni zona e le scale A e B separate, e `overlay.png`. **L'overlay va guardato**: il contorno magenta deve coincidere con i bordi della stampa, i rettangoli verdi stare dentro i gradini, quello azzurro sul bianco carta (`REF_PAPER`). Quelli arancioni sono zone con polvere o graffi, quelli rossi zone saturate.
 - Se i marker non si leggono: `--corners "x1,y1;x2,y2;x3,y3;x4,y4"`, cioè i centri dei 4 quadrati neri in pixel della scansione, in alto a sinistra, alto a destra, basso a destra, basso a sinistra, con l'etichetta in alto. Se la stampa è specchiata (la R si legge al contrario), aggiungere `--flipped`.
 
 ## Visite al laboratorio

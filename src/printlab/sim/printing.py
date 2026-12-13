@@ -69,3 +69,23 @@ def scan(
     img = cv2.warpAffine(refl, m, (out_w, out_h), flags=cv2.INTER_AREA, borderValue=m_paper)
     img = np.clip(img, 0, 1) ** (1 / gamma) + rng.normal(0, noise, img.shape)
     return np.asarray((np.clip(img, 0, 1) * 65535).round(), dtype=np.uint16)
+
+
+def cover_with_card(
+    codes: NDArray[np.uint16] | NDArray[np.uint8],
+    ppi: float,
+    x_mm: float,
+    y_mm: float,
+    w_mm: float,
+    h_mm: float,
+) -> NDArray[np.uint16] | NDArray[np.uint8]:
+    """A card laid over the film during the exposure (e.g. on REF_PAPER): no UV passes, like
+    full ink. The rectangle is in the design frame; the lab file is mirrored."""
+    out = codes.copy()
+    width = codes.shape[1]
+    k = ppi / 25.4
+    y0, y1 = round(y_mm * k), round((y_mm + h_mm) * k)
+    x0 = width - round((x_mm + w_mm) * k)
+    x1 = width - round(x_mm * k)
+    out[y0:y1, x0:x1] = 0
+    return out
