@@ -58,7 +58,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 5. Struttura esatta dei file `.cube` e `.acv` che produce (dimensioni, convenzione input/output, positivo o negativo)?
 6. Quali obblighi impone la licenza MIT se riusiamo idee o frammenti (attribuzione, testo della licenza)?
 
-**Da dove partire.** Repository `github.com/alareta/CyanoLUT` (file HTML unico e README); articolo "Calibrating Digital Negatives and Improving Your Cyanotype Tones" su alternativephotography.com.
+**Da dove partire.** Repository `github.com/alareta/CyanoLUT` (file HTML unico e README); articolo "Calibrating Digital Negatives and Improving Your Cyanotype Tones" su alternativephotography.com. Per confronto, altri strumenti e guide pubbliche: Jacquard Negative Generator (jacquardcyanotype.com) e la pagina "Digital negatives" di alternativephotography.com.
 
 **Output atteso.** Documento con le risposte; un test `tests/e2e/test_cross_cyanolut.py` che, sugli stessi valori misurati, confronta la nostra LUT con quella di CyanoLUT (tolleranza da motivare). Se il codice JS non si può eseguire nei test, salvare a mano i suoi output come file golden, citando versione e commit.
 

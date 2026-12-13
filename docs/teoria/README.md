@@ -12,5 +12,6 @@ Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si s
 | 4 | [Marker fiduciali e geometria](04-marker-e-geometria.md) | ArUco, omografia, pellicola capovolta |
 | 5 | [File per la stampa](05-file-per-la-stampa.md) | ppi, TIFF, quantizzazione, dithering |
 | 6 | [Uniformità dell'esposizione](06-uniformita.md) | scala doppia, componenti pari e dispari |
+| 7 | [Materiali e ricalibrazione](07-materiali.md) | carta, chimica, luce: cosa cambia la curva e quando rifarla |
 
 Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.
