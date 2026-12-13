@@ -6,12 +6,14 @@ from pathlib import Path
 from printlab.model.base import PrintlabModel
 from printlab.model.experiment import ExperimentManifest
 from printlab.model.layout import SheetLayout
+from printlab.model.measurement import SheetMeasurements
 from printlab.model.profile import Profile
 
 SCHEMAS: dict[str, type[PrintlabModel]] = {
     "profile": Profile,
     "layout": SheetLayout,
     "experiment": ExperimentManifest,
+    "measurements": SheetMeasurements,
 }
 
 

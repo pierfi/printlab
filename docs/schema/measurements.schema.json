@@ -1,0 +1,344 @@
+{
+  "$defs": {
+    "Detection": {
+      "additionalProperties": false,
+      "properties": {
+        "flipped": {
+          "title": "Flipped",
+          "type": "boolean"
+        },
+        "homography": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Homography",
+          "type": "array"
+        },
+        "method": {
+          "enum": [
+            "aruco",
+            "manual"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "reprojection_mm": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reprojection Mm"
+        },
+        "scale_ratio": {
+          "exclusiveMinimum": 0,
+          "title": "Scale Ratio",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method",
+        "flipped",
+        "scale_ratio",
+        "homography"
+      ],
+      "title": "Detection",
+      "type": "object"
+    },
+    "Reading": {
+      "additionalProperties": false,
+      "description": "One sampled zone: median ``m`` in the measurement space, robust std ``s``, pixel count\n``n``, weight ``w = n / max(s², s_floor²)`` (MATH §3.2).",
+      "properties": {
+        "flags": {
+          "items": {
+            "enum": [
+              "contaminated",
+              "clipped"
+            ],
+            "type": "string"
+          },
+          "title": "Flags",
+          "type": "array"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index"
+        },
+        "kind": {
+          "enum": [
+            "wedge",
+            "ref_dmax",
+            "ref_ink",
+            "ref_paper",
+            "uniformity"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "m": {
+          "title": "M",
+          "type": "number"
+        },
+        "n": {
+          "exclusiveMinimum": 0,
+          "title": "N",
+          "type": "integer"
+        },
+        "p": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P"
+        },
+        "p_written": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P Written"
+        },
+        "s": {
+          "minimum": 0,
+          "title": "S",
+          "type": "number"
+        },
+        "w": {
+          "exclusiveMinimum": 0,
+          "title": "W",
+          "type": "number"
+        },
+        "wedge": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wedge"
+        },
+        "x_mm": {
+          "title": "X Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "x_mm",
+        "m",
+        "s",
+        "n",
+        "w"
+      ],
+      "title": "Reading",
+      "type": "object"
+    },
+    "ScanInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "bits": {
+          "enum": [
+            8,
+            16
+          ],
+          "title": "Bits",
+          "type": "integer"
+        },
+        "channels": {
+          "enum": [
+            1,
+            3
+          ],
+          "title": "Channels",
+          "type": "integer"
+        },
+        "dpi": {
+          "exclusiveMinimum": 0,
+          "title": "Dpi",
+          "type": "number"
+        },
+        "dpi_source": {
+          "enum": [
+            "file",
+            "option"
+          ],
+          "title": "Dpi Source",
+          "type": "string"
+        },
+        "has_icc": {
+          "title": "Has Icc",
+          "type": "boolean"
+        },
+        "height_px": {
+          "exclusiveMinimum": 0,
+          "title": "Height Px",
+          "type": "integer"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "width_px": {
+          "exclusiveMinimum": 0,
+          "title": "Width Px",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "dpi",
+        "dpi_source",
+        "bits",
+        "channels",
+        "width_px",
+        "height_px",
+        "has_icc"
+      ],
+      "title": "ScanInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "created": {
+      "format": "date-time",
+      "title": "Created",
+      "type": "string"
+    },
+    "detection": {
+      "$ref": "#/$defs/Detection"
+    },
+    "experiment_id": {
+      "minLength": 1,
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "layout_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Layout Sha256",
+      "type": "string"
+    },
+    "linearization": {
+      "enum": [
+        "none",
+        "srgb-provisional"
+      ],
+      "title": "Linearization",
+      "type": "string"
+    },
+    "readings": {
+      "items": {
+        "$ref": "#/$defs/Reading"
+      },
+      "title": "Readings",
+      "type": "array"
+    },
+    "roi_fraction": {
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "title": "Roi Fraction",
+      "type": "number"
+    },
+    "scan": {
+      "$ref": "#/$defs/ScanInfo"
+    },
+    "schema": {
+      "const": "printlab.measurements/1",
+      "default": "printlab.measurements/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sheet_id": {
+      "minLength": 1,
+      "title": "Sheet Id",
+      "type": "string"
+    },
+    "space": {
+      "enum": [
+        "red",
+        "luma",
+        "lstar",
+        "density"
+      ],
+      "title": "Space",
+      "type": "string"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "experiment_id",
+    "sheet_id",
+    "created",
+    "tool_version",
+    "layout_sha256",
+    "space",
+    "linearization",
+    "roi_fraction",
+    "scan",
+    "detection",
+    "readings"
+  ],
+  "title": "SheetMeasurements",
+  "type": "object"
+}

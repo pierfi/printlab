@@ -1,6 +1,6 @@
 # R-03 — Marker ArUco su pellicola e cianotipia
 
-Stato: chiusa per M2 (benchmark sintetico); conferma su scansione reale dopo la visita 2 · 13/12/2026 · M2, M3
+Stato: chiusa per M2 e M3 (benchmark sintetico); conferma su scansione reale dopo la visita 2 · 13/12/2026 · M2, M3
 
 Teoria: [`docs/teoria/04-marker-e-geometria.md`](../teoria/04-marker-e-geometria.md).
 
@@ -21,6 +21,12 @@ Teoria: [`docs/teoria/04-marker-e-geometria.md`](../teoria/04-marker-e-geometria
 ## Decisione
 
 Marker `DICT_4X4_50`, ID 0–3 agli angoli (0 in alto a sinistra, poi in senso orario), lato **20 mm**, zona di rispetto bianca ≥ 5 mm. Pellicola capovolta = nessun marker letto direttamente, tutti e quattro letti sull'immagine ribaltata. Parametri di rilevamento sopra, da usare in M3.
+
+## M3
+
+- Collaudo sul simulatore con 200 scansioni a circa 200 dpi: rotazione ±5°, scala ±10 %, prospettiva lieve, gamma 1,8–2,4, rumore, grana, polvere, una scansione su dieci capovolta. Il foglio è stato trovato 200 volte su 200 ([`tests/e2e/test_measure_virtual_lab.py`](../../tests/e2e/test_measure_virtual_lab.py)).
+- Pellicola capovolta: gli angoli trovati sull'immagine ribaltata vanno riportati alle coordinate dell'immagine originale prima di calcolare l'omografia. Senza questo passaggio le zone si misurerebbero nel posto sbagliato.
+- Fallback manuale: i centri dei 4 marker, con omografia esatta su 4 punti (MATH §3.1).
 
 ## Da chiedere a Piero / al laboratorio
 

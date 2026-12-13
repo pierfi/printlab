@@ -1,10 +1,12 @@
 """Sheet detection: ArUco markers, homography mm → px, flipped-film check (MATH §3.1, R-03).
 
-M2 uses it to prove the sheet is detectable; M3 extends it (fallback corners, overlay).
+Automatic detection uses the 16 marker corners; the manual fallback uses the 4 marker centres
+given by the user. The homography always maps layout mm to pixels of the scan *as stored*, also
+for a flipped film (the mirror is then part of the homography).
 """
 
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import cv2
 import numpy as np
@@ -61,14 +63,23 @@ def detect_markers(gray: NDArray[np.generic], dpi: float) -> dict[int, NDArray[n
     return found
 
 
+SCALE_TOLERANCE = 0.05
+"""Allowed relative difference between the measured scale and the declared dpi (MATH §3.1)."""
+MAX_REPROJECTION_MM = 0.5
+
+
 @dataclass(frozen=True)
 class SheetLocation:
     homography: NDArray[np.float64]
     """3×3 matrix mapping layout mm (x, y) to image pixels."""
     flipped: bool
-    """True if the sheet was found only on the mirrored image (film laid the wrong way)."""
-    reprojection_mm: float
-    """Mean distance, in mm, between the 16 detected marker corners and the fitted model."""
+    """True if the print is a mirror image of the design (film laid the wrong way)."""
+    reprojection_mm: float | None
+    """Mean distance, in mm, between the 16 detected marker corners and the fitted model;
+    ``None`` for manual corners (4 points: the homography is exact, the error says nothing)."""
+    method: Literal["aruco", "manual"] = "aruco"
+    scale_ratio: float = 1.0
+    """Measured pixels per mm at the sheet centre divided by the declared ``dpi / 25.4``."""
 
     def to_px(self, xy_mm: NDArray[np.float64]) -> NDArray[np.float64]:
         pts = np.asarray(xy_mm, dtype=np.float64).reshape(-1, 1, 2)
@@ -76,30 +87,76 @@ class SheetLocation:
         return np.asarray(out, dtype=np.float64).reshape(-1, 2)
 
 
+def _scale_ratio(h: NDArray[np.float64], layout: SheetLayout, dpi: float) -> float:
+    cx, cy = layout.page.width_mm / 2, layout.page.height_mm / 2
+    pts = np.array([[cx, cy], [cx + 1, cy], [cx, cy + 1]], dtype=np.float64).reshape(-1, 1, 2)
+    px = np.asarray(cv2.perspectiveTransform(pts, h), dtype=np.float64).reshape(-1, 2)
+    per_mm = (np.linalg.norm(px[1] - px[0]) + np.linalg.norm(px[2] - px[0])) / 2
+    return float(per_mm / (dpi / 25.4))
+
+
+def _corner_offsets() -> NDArray[np.float64]:
+    return np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], dtype=np.float64) / 2
+
+
 def locate_sheet(gray: NDArray[np.generic], dpi: float, layout: SheetLayout) -> SheetLocation:
-    """Find the four markers (directly, else on the mirrored image) and fit the homography."""
+    """Find the four markers (directly, else on the mirrored image) and fit the homography
+    on their 16 corners (MATH §3.1)."""
     expected = layout.marker_centers_mm()
     found = detect_markers(gray, dpi)
     flipped = False
     if set(found) != set(expected):
-        mirrored = np.ascontiguousarray(gray[:, ::-1])
-        found_m = detect_markers(mirrored, dpi)
+        width = gray.shape[1]
+        found_m = detect_markers(np.ascontiguousarray(gray[:, ::-1]), dpi)
         if set(found_m) == set(expected):
-            flipped, found = True, found_m
+            flipped = True
+            # back to the coordinates of the image as stored
+            found = {i: np.column_stack([width - 1 - c[:, 0], c[:, 1]]) for i, c in found_m.items()}
         else:
-            missing = sorted(set(expected) - set(found))
+            best = found if len(found) >= len(found_m) else found_m
+            missing = sorted(set(expected) - set(best))
             raise LookupError(f"marker non trovati: {missing}")
     ids = sorted(expected)
     side = {m.id: m.side_mm for m in layout.markers}
-    offsets = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], dtype=np.float64) / 2
-    src = np.concatenate([np.asarray(expected[i]) + offsets * side[i] for i in ids])
+    src = np.concatenate([np.asarray(expected[i]) + _corner_offsets() * side[i] for i in ids])
     dst = np.concatenate([found[i] for i in ids])
     h, _ = cv2.findHomography(src, dst, method=0)
     if h is None:
         raise LookupError("omografia non calcolabile dai marker")
-    # mean reprojection error, back in mm through the inverse homography
-    h_inv = np.linalg.inv(h)
-    back = cv2.perspectiveTransform(dst.reshape(-1, 1, 2), h_inv).reshape(-1, 2)
-    err = float(np.mean(np.linalg.norm(back - src, axis=1)))
     hom = np.asarray(h, dtype=np.float64)
-    return SheetLocation(homography=hom, flipped=flipped, reprojection_mm=err)
+    # mean reprojection error, back in mm through the inverse homography
+    back = cv2.perspectiveTransform(dst.reshape(-1, 1, 2), np.linalg.inv(hom)).reshape(-1, 2)
+    err = float(np.mean(np.linalg.norm(back - src, axis=1)))
+    return SheetLocation(
+        homography=hom,
+        flipped=flipped,
+        reprojection_mm=err,
+        method="aruco",
+        scale_ratio=_scale_ratio(hom, layout, dpi),
+    )
+
+
+def locate_from_corners(
+    centers_px: NDArray[np.float64], dpi: float, layout: SheetLayout, *, flipped: bool = False
+) -> SheetLocation:
+    """Manual fallback (MATH §3.1, point 5): the centres of the four markers, in pixels of the
+    scan, in the order top-left, top-right, bottom-right, bottom-left **of the print as it
+    looks**, held with the label at the top. With ``flipped`` the print is a mirror image: what
+    looks like the top-left marker is the design's top-right one."""
+    pts = np.asarray(centers_px, dtype=np.float64).reshape(-1, 2)
+    if pts.shape != (4, 2):
+        raise ValueError("servono esattamente 4 punti (x, y)")
+    expected = layout.marker_centers_mm()
+    order = [1, 0, 3, 2] if flipped else [0, 1, 2, 3]
+    src = np.array([expected[i] for i in order], dtype=np.float64)
+    h = cv2.getPerspectiveTransform(src.astype(np.float32), pts.astype(np.float32))
+    hom = np.asarray(h, dtype=np.float64)
+    if not np.all(np.isfinite(hom)) or abs(np.linalg.det(hom)) < 1e-12:
+        raise ValueError("i 4 punti non formano un quadrilatero valido")
+    return SheetLocation(
+        homography=hom,
+        flipped=flipped,
+        reprojection_mm=None,
+        method="manual",
+        scale_ratio=_scale_ratio(hom, layout, dpi),
+    )

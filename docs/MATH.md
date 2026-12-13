@@ -99,12 +99,12 @@ La scala doppia vede e annulla solo la componente **dispari** dell'errore d'espo
 1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, ID 0–3, lato 20 mm, R-03) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5–99,5 %.
 2. Calcolare l'omografia `H` dai **16 angoli** dei 4 marker (posizioni nominali in mm del layout → pixel), ai minimi quadrati (`cv2.findHomography`, metodo 0). Con i soli 4 centri l'omografia passerebbe esattamente per i punti e l'errore di riproiezione sarebbe sempre zero; con 16 angoli è sovradeterminata e l'errore misura davvero la qualità del rilevamento.
 3. Ogni patch è un rettangolo nominale in mm → proiettato in pixel con `H`.
-4. Controlli: errore di riproiezione medio < 0,5 mm; scala stimata coerente con i dpi dichiarati della scansione (±5 %); se il rilevamento riesce solo sull'immagine ribaltata → `FILM_FLIPPED`.
-5. Fallback se i marker non si leggono: 4 angoli inseriti a mano (CLI `--corners` o clic nell'interfaccia).
+4. Controlli: errore di riproiezione medio < 0,5 mm; scala stimata (pixel per mm al centro del foglio, dallo jacobiano di `H`) coerente con i dpi dichiarati della scansione (±5 %); se il rilevamento riesce solo sull'immagine ribaltata → `FILM_FLIPPED`. In quel caso gli angoli trovati si riportano alle coordinate dell'immagine com'è salvata (`x → W − 1 − x`): lo specchio entra in `H` (determinante negativo) e le misure si fanno sulla scansione originale.
+5. Fallback se i marker non si leggono: i **centri** dei 4 marker inseriti a mano (CLI `--corners`, poi clic nell'interfaccia), nell'ordine in alto a sinistra, in alto a destra, in basso a destra, in basso a sinistra della stampa tenuta con l'etichetta in alto. Con 4 punti l'omografia è esatta (`getPerspectiveTransform`) e l'errore di riproiezione non è definito. Se la stampa è specchiata (`--flipped`) il marker che appare in alto a sinistra è quello del progetto in alto a destra: l'ordine diventa ID 1, 0, 3, 2.
 
 ### 3.2 Campionamento della patch
 
-Per ogni patch si usa la **ROI centrale** (default 60 % del lato, per evitare bordi, diffusione e fibre di bordo):
+Per ogni patch si usa la **ROI centrale** (default 60 % del lato, per evitare bordi, diffusione e fibre di bordo): il rettangolo della patch, ridotto attorno al centro **in mm**, si proietta con `H` e si prendono i pixel originali il cui centro cade nel quadrilatero (bordo compreso, nessun ricampionamento). Meno di 25 pixel → errore (risoluzione troppo bassa); ROI fuori dall'immagine → errore (scansione parziale).
 
 ```
 m_i   = mediana(ROI_i)                      # robusta a polvere e fibre
@@ -115,7 +115,16 @@ w_i   = n_i / max(s_i², s_floor²)           # peso per il fit (s_floor evita p
 
 `m` è espresso in `[0, 1]` (codice dello scanner diviso per il massimo, es. 65535). Default `s_floor = 1 / (255 · √12) ≈ 0,00113`: la deviazione standard dell'errore di quantizzazione di una scansione a 8 bit, cioè il rumore minimo credibile di una lettura. Provvisorio, da rivedere con le scansioni reali (R4).
 
-Patch con `s_i` anomala (> 3 volte la mediana delle `s`) → segnalata come "contaminata" (polvere, graffio, macchia), mantenuta ma con peso ridotto; l'utente può escluderla solo indicando una causa (stesso principio di CyanoLUT).
+Una patch è segnalata come **"contaminata"** (polvere, graffio, macchia) se:
+
+- `s_i` > 3 volte la mediana delle `s` (con `s_floor` come minimo della mediana): zona disomogenea;
+- oppure più del 2 % dei pixel della ROI dista dalla mediana più di `5 · max(s_i, s_floor)`.
+
+Il secondo criterio serve perché MAD e mediana sono robusti **fino al 50 %** di pixel anomali: un graffio o una macchia su meno di metà della ROI non cambiano `s_i` (né, quasi, `m_i`), quindi il primo criterio da solo non li vede. Con rumore gaussiano la frazione di pixel oltre 5σ è circa 6·10⁻⁷.
+
+La lettura contaminata resta nelle misure con **un quarto del peso** (`w_i ← w_i / 4`, valore provvisorio); l'utente può escluderla solo indicando una causa (stesso principio di CyanoLUT). Se più dell'1 % dei pixel della ROI vale 0 o il fondo scala, la lettura è segnalata come **"saturata"** (`clipped`): indizio di correzioni automatiche dello scanner (diagnosi `SCAN_AUTOCORRECTED`, M4).
+
+La striscia `UNIFORMITY` si legge come **10 segmenti** uguali lungo x, ciascuno con la sua ROI centrale; la posizione `x` del centro di ogni zona si salva con la lettura (§2.4).
 
 ### 3.3 Canale e spazio di misura
 
@@ -123,8 +132,10 @@ Patch con `s_i` anomala (> 3 volte la mediana delle `s`) → segnalata come "con
 |---|---|---|
 | `red` (default cianotipia) | `m = R` (valore del canale rosso della scansione) | massimo contrasto per il blu di Prussia |
 | `luma` | `m = 0.2126 R + 0.7152 G + 0.0722 B` su valori **linearizzati** | processi neutri/caldi (Pt/Pd, Van Dyke) |
-| `lstar` | `L*` da RGB tramite profilo dello scanner o carta grigia di riferimento | confronti percettivi, ΔE |
-| `density` | `D = −log10(r / r_paper)` con `r` riflettanza **lineare** | confronto con la letteratura (densità di riflessione) |
+| `lstar` | `m = L*/100` della luminanza lineare (`Yₙ = 1`) | confronti percettivi, ΔE |
+| `density` | `m = −log10(max(r, 10⁻⁴))`, con `r` riflettanza **lineare** del rosso; `D = −log10(r / r_paper) = m − m_paper` | confronto con la letteratura (densità di riflessione) |
+
+Linearizzazione **provvisoria** (finché R4 non dà un riferimento): decodifica sRGB (IEC 61966-2-1) dei valori dello scanner. `luma` la usa sempre; `lstar` e `density`, che dipendono molto più dalla linearizzazione, sono disponibili solo su richiesta esplicita (`--provisional-space`). Il file delle misure registra `linearization: none | srgb-provisional`. Le scansioni in scala di grigi danno lo stesso valore in tutti gli spazi basati sul rosso, con un avviso.
 
 Attenzione: senza un riferimento noto la scansione del laboratorio è **codificata in gamma**, non lineare. Per `red` e `luma` il fit funziona lo stesso (serve solo la monotonia), ma la "linearità" dell'obiettivo dipende dallo spazio scelto. Per `density` e `lstar` serve linearizzare lo scanner (ricerca R4: carta grigia di riferimento scansionata insieme alla stampa).
 
@@ -134,7 +145,7 @@ Attenzione: senza un riferimento noto la scansione del laboratorio è **codifica
 y_i = (m_i − m_Dmax) / (m_paper − m_Dmax)
 ```
 
-`m_paper` è il margine non esposto (`REF_PAPER`); se assente si usa `REF_INK` con avviso. Valori fuori da `[0,1]` di poco (rumore) vengono tagliati, di molto (> 0,05) generano un avviso di misura sospetta.
+`m_paper` è il margine non esposto (`REF_PAPER`); se assente si usa `REF_INK` con avviso. La posizione del margine dipende da come la carta è stata coperta e non è nel layout: si indica alla misura come rettangolo in mm nel riferimento del foglio (`--paper x,y,l,h`, valori negativi = fuori dalla pellicola), e l'overlay di controllo la mostra. Valori fuori da `[0,1]` di poco (rumore) vengono tagliati, di molto (> 0,05) generano un avviso di misura sospetta.
 
 ---
 

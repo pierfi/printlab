@@ -8,7 +8,7 @@ import tifffile
 from PIL import Image
 
 from printlab.io.hashing import sha256_bytes, sha256_file
-from printlab.io.images import read_photo_gray, read_tiff, tiff_info, write_tiff
+from printlab.io.images import read_photo_gray, read_scan, read_tiff, tiff_info, write_tiff
 
 RAMP16 = (np.arange(64 * 128, dtype=np.uint32) * 8 % 65536).astype(np.uint16).reshape(64, 128)
 
@@ -75,3 +75,38 @@ def test_read_photo_applies_exif_orientation(tmp_path: Path) -> None:
 def test_hashing(tmp_path: Path) -> None:
     (tmp_path / "f").write_bytes(b"printlab")
     assert sha256_file(tmp_path / "f") == sha256_bytes(b"printlab")
+
+
+def test_read_scan_keeps_16_bit_rgb_and_drops_alpha(tmp_path: Path) -> None:
+    rgba = np.zeros((6, 5, 4), dtype=np.uint16)
+    rgba[..., 0] = 40000
+    rgba[0, 0, 0] = 40001  # a value that 8 bits could not keep
+    path = tmp_path / "scan.tif"
+    tifffile.imwrite(
+        path, rgba, photometric="rgb", extrasamples=["unassalpha"], resolution=(600, 600)
+    )
+    sc = read_scan(path)
+    assert sc.data.shape == (6, 5, 3)
+    assert sc.bits == 16
+    assert sc.channels == 3
+    assert int(sc.red_or_gray()[0, 0]) == 40001
+    assert sc.as_float32().dtype == np.float32
+    assert sc.info.ppi == pytest.approx((600, 600))
+
+
+def test_read_scan_gray_8_bit_and_refuses_jpeg(tmp_path: Path) -> None:
+    path = tmp_path / "g.tif"
+    write_tiff(path, np.full((4, 4), 200, dtype=np.uint8), 300)
+    sc = read_scan(path)
+    assert (sc.bits, sc.channels) == (8, 1)
+    assert sc.as_float32()[0, 0] == pytest.approx(200 / 255)
+    jpg = tmp_path / "scan.jpg"
+    Image.fromarray(np.zeros((4, 4), dtype=np.uint8)).save(jpg)
+    with pytest.raises(ValueError, match="TIFF"):
+        read_scan(jpg)
+
+
+def test_resolution_without_unit_is_no_resolution(tmp_path: Path) -> None:
+    path = tmp_path / "nounit.tif"
+    tifffile.imwrite(path, np.zeros((4, 4), dtype=np.uint16))  # tags 1/1, unit "none"
+    assert tiff_info(path).ppi is None

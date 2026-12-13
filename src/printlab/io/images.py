@@ -65,10 +65,11 @@ def tiff_info(path: Path) -> TiffInfo:
         tags = page.tags
         ppi: tuple[float, float] | None = None
         if "XResolution" in tags and "YResolution" in tags:
-            unit = tags["ResolutionUnit"].value if "ResolutionUnit" in tags else 2
-            factor = 2.54 if int(unit) == 3 else 1.0  # 3 = centimetre
-            xr, yr = tags["XResolution"].value, tags["YResolution"].value
-            ppi = (xr[0] / xr[1] * factor, yr[0] / yr[1] * factor)
+            unit = int(tags["ResolutionUnit"].value) if "ResolutionUnit" in tags else 2
+            if unit in (2, 3):  # 1 = no absolute unit: the file has no physical resolution
+                factor = 2.54 if unit == 3 else 1.0  # 3 = centimetre
+                xr, yr = tags["XResolution"].value, tags["YResolution"].value
+                ppi = (xr[0] / xr[1] * factor, yr[0] / yr[1] * factor)
         return TiffInfo(
             shape=tuple(page.shape),
             dtype=str(page.dtype),
@@ -118,3 +119,52 @@ def read_photo_gray(path: Path) -> NDArray[np.float32]:
     elif x.ndim != 2:
         raise ValueError(f"{path.name}: forma non supportata {x.shape}")
     return x.astype(np.float32)
+
+
+@dataclass(frozen=True)
+class Scan:
+    """A scan as stored (dtype preserved) and the facts read from its TIFF tags."""
+
+    data: NDArray[np.generic]
+    """``(H, W)`` gray or ``(H, W, 3)`` RGB, uint8 or uint16; alpha dropped."""
+    info: TiffInfo
+
+    @property
+    def bits(self) -> int:
+        return 16 if self.data.dtype == np.uint16 else 8
+
+    @property
+    def channels(self) -> int:
+        return 1 if self.data.ndim == 2 else 3
+
+    def as_float32(self) -> NDArray[np.float32]:
+        full = 65535.0 if self.data.dtype == np.uint16 else 255.0
+        out = np.asarray(self.data, dtype=np.float32)
+        out /= np.float32(full)
+        return out
+
+    def red_or_gray(self) -> NDArray[np.generic]:
+        return self.data if self.data.ndim == 2 else self.data[:, :, 0]
+
+
+def read_scan(path: Path) -> Scan:
+    """Read a measurement scan (TIFF, 8 or 16 bit, gray or RGB) without converting it.
+
+    tifffile keeps 16-bit RGB intact (R-09); the file itself is only read, never written.
+    """
+    if path.suffix.lower() not in (".tif", ".tiff"):
+        raise ValueError(f"{path.name}: la scansione di misura deve essere un TIFF (scheda R-04)")
+    info = tiff_info(path)
+    data = read_tiff(path)
+    if data.dtype not in (np.uint8, np.uint16):
+        raise ValueError(f"{path.name}: tipo di pixel non supportato ({data.dtype})")
+    if data.ndim == 3:
+        if data.shape[2] == 4:
+            data = data[:, :, :3]
+        if data.shape[2] == 1:
+            data = data[:, :, 0]
+        elif data.shape[2] != 3:
+            raise ValueError(f"{path.name}: numero di canali non supportato ({data.shape[2]})")
+    elif data.ndim != 2:
+        raise ValueError(f"{path.name}: forma non supportata {data.shape}")
+    return Scan(data=np.ascontiguousarray(data), info=info)
