@@ -1,6 +1,6 @@
 [project]
 name = "printlab"
-version = "0.0.1"
+version = "0.1.0"
 description = "Calibrazione di negativi digitali per stampa a contatto (cianotipia, Pt/Pd)."
 readme = "README.md"
 requires-python = ">=3.12"
