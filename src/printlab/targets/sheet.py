@@ -37,6 +37,10 @@ MIN_PATCH_W_MM: Final = 3.0
 ROW_H_MM: Final = 16.0
 UNIFORMITY_P: Final = 128 / 255
 REF_SIZE_MM: Final = 40.0
+PAPER_X_MM: Final = 142.0
+PAPER_W_MM: Final = 36.0
+"""REF_PAPER: transparent film, covered with card during the exposure (MATH §2.3). Placed
+between the control R and the vertical ruler."""
 BLANK_CELLS: Final = 6
 TEXT_MM: Final = 2.6  # em size of small text: cap height ≈ 1.9 mm (R-15)
 
@@ -190,6 +194,12 @@ def design_layout(
             1.0,
         ),
         (
+            "REF_PAPER",
+            "ref_paper",
+            Rect(x_mm=PAPER_X_MM, y_mm=g.y_refs, w_mm=PAPER_W_MM, h_mm=REF_SIZE_MM),
+            0.0,
+        ),
+        (
             "BLANK_FILM",
             "blank_film",
             Rect(x_mm=g.x0, y_mm=g.y_blank, w_mm=25.0 * BLANK_CELLS, h_mm=30),
@@ -315,6 +325,9 @@ def render_positive(
     r_x = ink.x_mm + REF_SIZE_MM + 10
     c.text("R", r_x, g.y_refs + REF_SIZE_MM, 41.0, bold=True, anchor="ls")  # cap height ≈ 30 mm
     c.text("R di controllo", r_x, below, TEXT_MM, anchor="lt")
+    paper = layout.patch("REF_PAPER").rect
+    c.text("REF_PAPER · coprire con", paper.x_mm, below, TEXT_MM, anchor="lt")
+    c.text("cartoncino in esposizione", paper.x_mm, below + 3.4, TEXT_MM, anchor="lt")
 
     _draw_ruler_h(c, g.x0, g.y_hruler)
     _draw_ruler_v(c, g.x1, g.y_refs)

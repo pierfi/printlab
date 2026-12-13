@@ -10,14 +10,14 @@ from printlab.measure.detect import locate_sheet
 from printlab.measure.run import UNIFORMITY_SEGMENTS, measure_sheet
 from printlab.measure.sample import RectMM, SamplingError
 from printlab.sim.chain import s_curve_with_blue_plateau as response
-from printlab.sim.printing import contact_print
+from printlab.sim.printing import contact_print, cover_with_card
 from printlab.sim.scanner import ScanParams, expected_red, random_params, scan_print
 from printlab.targets.sheet import SheetSpec, build_sheet
 
 pytestmark = pytest.mark.e2e
 
 PPI = 150
-PAPER = RectMM(20, -8, 170, 5)  # covered margin above the film (the simulator pads paper)
+MARGIN = RectMM(20, -8, 170, 5)  # paper margin outside the film (the simulator pads paper)
 
 
 @pytest.fixture(scope="module")
@@ -25,9 +25,15 @@ def sheet():  # type: ignore[no-untyped-def]
     return build_sheet(SheetSpec("CAL-T", date(2026, 12, 13), "0.1.0", ppi=PPI))
 
 
+def covered(sheet):  # type: ignore[no-untyped-def]
+    """The film with a card on REF_PAPER, as in step 4."""
+    r = sheet.layout.patch("REF_PAPER").rect
+    return cover_with_card(sheet.codes, PPI, r.x_mm, r.y_mm, r.w_mm, r.h_mm)
+
+
 @pytest.fixture(scope="module")
 def tone(sheet):  # type: ignore[no-untyped-def]
-    return contact_print(sheet.codes, PPI, response)
+    return contact_print(covered(sheet), PPI, response)
 
 
 def as_float(img: np.ndarray) -> np.ndarray:
@@ -71,7 +77,7 @@ def test_acceptance_200_simulated_scans(sheet, tone) -> None:  # type: ignore[no
 def test_wedges_uniformity_and_references(sheet, tone) -> None:  # type: ignore[no-untyped-def]
     params = ScanParams(dpi=200, rotate_deg=1.5, channels="rgb", grain=0.02, dust=10)
     img = scan_print(tone, PPI, np.random.default_rng(5), params)
-    res = measure_sheet(as_float(img), params.dpi, sheet.layout, paper=PAPER)
+    res = measure_sheet(as_float(img), params.dpi, sheet.layout)
     a = [r for r in res.readings if r.wedge == "A"]
     b = [r for r in res.readings if r.wedge == "B"]
     assert len(a) == len(b) == 21
@@ -88,12 +94,24 @@ def test_wedges_uniformity_and_references(sheet, tone) -> None:  # type: ignore[
     assert np.abs(wedge_errors(res, params)).max() < 0.01
 
 
-def test_missing_paper_margin_falls_back_with_a_warning(sheet, tone) -> None:  # type: ignore[no-untyped-def]
+def test_uncovered_ref_paper_is_reported(sheet) -> None:  # type: ignore[no-untyped-def]
+    y = contact_print(sheet.codes, PPI, response)  # the card was forgotten
+    params = ScanParams(dpi=200, channels="red")
+    img = scan_print(y, PPI, np.random.default_rng(6), params)
+    res = measure_sheet(as_float(img), params.dpi, sheet.layout, detect_channel=img)
+    paper = next(r for r in res.readings if r.kind == "ref_paper")
+    assert paper.m == pytest.approx(expected_red(0.0, params), abs=0.01)
+    assert any("non era coperto" in w for w in res.warnings)
+
+
+def test_a_paper_margin_outside_the_film_replaces_ref_paper(sheet, tone) -> None:  # type: ignore[no-untyped-def]
     params = ScanParams(dpi=200, channels="red")
     img = scan_print(tone, PPI, np.random.default_rng(6), params)
-    res = measure_sheet(as_float(img), params.dpi, sheet.layout, detect_channel=img)
-    assert all(r.kind != "ref_paper" for r in res.readings)
-    assert any("REF_PAPER" in w for w in res.warnings)
+    res = measure_sheet(as_float(img), params.dpi, sheet.layout, detect_channel=img, paper=MARGIN)
+    papers = [r for r in res.readings if r.kind == "ref_paper"]
+    assert len(papers) == 1
+    assert papers[0].x_mm == pytest.approx(MARGIN.center[0])
+    assert papers[0].m == pytest.approx(expected_red(1.0, params), abs=0.005)
 
 
 def test_paper_margin_outside_the_scan_is_an_error(sheet, tone) -> None:  # type: ignore[no-untyped-def]
@@ -104,7 +122,7 @@ def test_paper_margin_outside_the_scan_is_an_error(sheet, tone) -> None:  # type
 
 
 def test_flipped_film_is_measured_in_the_right_place(sheet) -> None:  # type: ignore[no-untyped-def]
-    y = contact_print(sheet.codes, PPI, response, film_flipped=True)
+    y = contact_print(covered(sheet), PPI, response, film_flipped=True)
     params = ScanParams(dpi=200, rotate_deg=-2.0, channels="red")
     img = scan_print(y, PPI, np.random.default_rng(9), params)
     res = measure_sheet(as_float(img), params.dpi, sheet.layout)

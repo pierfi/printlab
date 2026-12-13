@@ -14,7 +14,14 @@ from printlab.model.base import PrintlabModel
 LAYOUT_SCHEMA: Final = "printlab.layout/1"
 
 PatchKind = Literal[
-    "wedge", "ref_dmax", "ref_ink", "uniformity", "blank_film", "photo", "control_strip"
+    "wedge",
+    "ref_dmax",
+    "ref_ink",
+    "ref_paper",
+    "uniformity",
+    "blank_film",
+    "photo",
+    "control_strip",
 ]
 
 
@@ -49,11 +56,14 @@ class Patch(PrintlabModel):
         is_wedge = self.kind == "wedge"
         if is_wedge != (self.wedge is not None and self.index is not None):
             raise ValueError("wedge patches (and only them) need 'wedge' and 'index'")
-        if self.kind in ("wedge", "ref_dmax", "ref_ink", "uniformity") and self.p is None:
+        if (
+            self.kind in ("wedge", "ref_dmax", "ref_ink", "ref_paper", "uniformity")
+            and self.p is None
+        ):
             raise ValueError(f"patch kind '{self.kind}' needs its value p")
         if (self.p is None) != (self.p_written is None):
             raise ValueError("p and p_written go together")
-        if self.kind in ("ref_dmax", "ref_ink") and self.tonal:
+        if self.kind in ("ref_dmax", "ref_ink", "ref_paper") and self.tonal:
             raise ValueError("reference patches never receive the curve (tonal must be false)")
         return self
 

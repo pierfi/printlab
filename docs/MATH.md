@@ -68,10 +68,12 @@ Marker, scritte e cornici sono **solo** `p = 0` o `p = 1`: non ricevono mai la c
 |---|---|---|---|
 | `REF_DMAX` (grande) | `p = 0` | trasparente | misura del blu massimo `m_Dmax` |
 | `REF_INK` (grande) | `p = 1` | inchiostro massimo | bianco **ottenuto** dalla pellicola |
-| `REF_PAPER` | — (margine coperto con cartoncino) | — | bianco **vero** della carta `m_paper` |
+| `REF_PAPER` | `p = 0` | trasparente, **coperto con cartoncino** durante l'esposizione | bianco **vero** della carta `m_paper` |
 | `UNIFORMITY` (striscia larga quanto le scale) | `p = 128/255` | mezzotono costante | profilo dell'esposizione lungo x (§2.4) |
 
 `REF_INK` vs `REF_PAPER` misura se l'inchiostro blocca abbastanza UV (§5.4).
+
+`REF_PAPER` sta **dentro** il foglio perché carta e pellicola possono avere lo stesso formato (A4), e allora fuori dalla pellicola non resta carta. La pellicola lì è trasparente: se il cartoncino viene dimenticato, il riquadro esce blu come `REF_DMAX`, e la misura lo segnala quando `(m_paper − m_Dmax)/(m_ink − m_Dmax) < 0,5`.
 
 ### 2.4 Scala doppia (uniformità di esposizione)
 
@@ -145,7 +147,7 @@ Attenzione: senza un riferimento noto la scansione del laboratorio è **codifica
 y_i = (m_i − m_Dmax) / (m_paper − m_Dmax)
 ```
 
-`m_paper` è il margine non esposto (`REF_PAPER`); se assente si usa `REF_INK` con avviso. La posizione del margine dipende da come la carta è stata coperta e non è nel layout: si indica alla misura come rettangolo in mm nel riferimento del foglio (`--paper x,y,l,h`, valori negativi = fuori dalla pellicola), e l'overlay di controllo la mostra. Valori fuori da `[0,1]` di poco (rumore) vengono tagliati, di molto (> 0,05) generano un avviso di misura sospetta.
+`m_paper` è il riquadro `REF_PAPER` coperto dal cartoncino; se manca, o non era coperto, si usa `REF_INK` con avviso. In alternativa si può indicare un margine di carta coperto fuori dalla pellicola come rettangolo in mm nel riferimento del foglio (`--paper x,y,l,h`, valori negativi = fuori dalla pellicola): sostituisce il riquadro del foglio, e l'overlay di controllo lo mostra. Valori fuori da `[0,1]` di poco (rumore) vengono tagliati, di molto (> 0,05) generano un avviso di misura sospetta.
 
 ---
 

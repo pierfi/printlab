@@ -10,9 +10,10 @@ from printlab.cli import app
 from printlab.io.hashing import sha256_file
 from printlab.io.images import read_tiff, write_tiff
 from printlab.model.experiment import ExperimentManifest
+from printlab.model.layout import SheetLayout
 from printlab.model.measurement import SheetMeasurements
 from printlab.sim.chain import s_curve_with_blue_plateau
-from printlab.sim.printing import contact_print
+from printlab.sim.printing import contact_print, cover_with_card
 from printlab.sim.scanner import ScanParams, scan_print
 
 pytestmark = pytest.mark.e2e
@@ -31,8 +32,12 @@ def lab(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     root = tmp_path_factory.mktemp("exp")
     assert run("init", "CAL-01", "--root", str(root)).exit_code == 0
     assert run("sheet", "CAL-01", "--ppi", str(PPI), "--root", str(root)).exit_code == 0
-    tif = next((root / "CAL-01" / "02_sheet_v0").glob("*_MIRRORED.tif"))
-    y = contact_print(read_tiff(tif), PPI, s_curve_with_blue_plateau)
+    folder = root / "CAL-01" / "02_sheet_v0"
+    tif = next(folder.glob("*_MIRRORED.tif"))
+    layout = SheetLayout.from_json(next(folder.glob("*.layout.json")).read_bytes())
+    r = layout.patch("REF_PAPER").rect
+    film = cover_with_card(read_tiff(tif), PPI, r.x_mm, r.y_mm, r.w_mm, r.h_mm)
+    y = contact_print(film, PPI, s_curve_with_blue_plateau)
     img = scan_print(y, PPI, np.random.default_rng(1), ScanParams(dpi=DPI, rotate_deg=1.0))
     delivered = tmp_path_factory.mktemp("lab") / "CAL-01_scan.tif"
     write_tiff(delivered, img, DPI)
@@ -42,7 +47,7 @@ def lab(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
 def test_measure_writes_measurements_overlay_and_manifest(lab: tuple[Path, Path]) -> None:
     root, scan = lab
     before = sha256_file(scan)
-    res = run("measure", "CAL-01", str(scan), "--paper", "20,-8,170,5", "--root", str(root))
+    res = run("measure", "CAL-01", str(scan), "--root", str(root))
     assert res.exit_code == 0, res.output
     assert "21 + 21 gradini" in res.output
     exp = root / "CAL-01"
@@ -70,7 +75,14 @@ def test_measure_writes_measurements_overlay_and_manifest(lab: tuple[Path, Path]
     assert "--force" in again.output
     forced = run("measure", "CAL-01", str(scan), "--force", "--root", str(root))
     assert forced.exit_code == 0, forced.output
-    assert "REF_PAPER" in forced.output  # without --paper: fallback to REF_INK, with a warning
+    assert "REF_PAPER: m =" in forced.output  # the sheet's own covered zone...
+    assert not any(
+        "REF_PAPER" in line for line in forced.output.splitlines() if "Attenzione" in line
+    )
+    margin = run(
+        "measure", "CAL-01", str(scan), "--paper", "20,-8,170,5", "--force", "--root", str(root)
+    )
+    assert margin.exit_code == 0, margin.output
 
 
 def test_a_different_scan_with_the_same_name_is_refused(
