@@ -50,7 +50,7 @@ Questo file è il contesto condiviso da ogni istanza di Claude che lavora sul re
 
 ## Cose da non fare
 
-- Non leggere, scrivere o scaricare foto reali dell'utente nei test: usa solo dati sintetici. I dati reali stanno in `experiments/` (fuori da git).
+- Non leggere, scrivere o scaricare foto reali dell'utente nei test: usa solo dati sintetici (come foto di prova c'è `printlab.sim.photo.sample_photo`). I dati reali stanno in `experiments/` (fuori da git).
 - Nessuna chiamata di rete a runtime, nessuna telemetria.
 - Non copiare codice da progetti con licenza assente o proprietaria (ChartThrob, QuadToneProfiler, TirageDN, PDN). CyanoLUT è MIT: si può studiare e citare; ogni riuso va attribuito.
 - Non spacciare curve di esempio per calibrate. Ogni profilo dichiara la propria catena e il proprio stato.
