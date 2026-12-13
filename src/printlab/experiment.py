@@ -15,13 +15,13 @@ from printlab.io.hashing import sha256_file
 from printlab.io.images import read_photo_gray, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
 from printlab.measure.overlay import draw_overlay
-from printlab.measure.run import measure_sheet
-from printlab.measure.sample import ROI_FRACTION, RectMM, SamplingError
-from printlab.measure.spaces import SpaceUnavailableError, linearization
+from printlab.measure.run import measure_sheet, to_measurements
+from printlab.measure.sample import RectMM, SamplingError
+from printlab.measure.spaces import SpaceUnavailableError
 from printlab.model.common import MeasurementSpace, Process
 from printlab.model.experiment import ExperimentManifest, FileRecord
 from printlab.model.layout import SheetLayout
-from printlab.model.measurement import Detection, ScanInfo, SheetMeasurements
+from printlab.model.measurement import ScanInfo, SheetMeasurements
 from printlab.targets.sheet import SheetSpec, build_sheet
 from printlab.version import __version__
 
@@ -303,15 +303,11 @@ def measure_scan(
         raise ExperimentError(str(exc)) from exc
     loc = result.location
     h, w = sc.data.shape[:2]
-    measurements = SheetMeasurements(
+    measurements = to_measurements(
+        result,
+        layout,
         experiment_id=manifest.id,
-        sheet_id=layout.sheet_id,
-        created=_now(),
-        tool_version=__version__,
-        layout_sha256=layout.design_sha256 or "0" * 64,
         space=space,
-        linearization=linearization(space),
-        roi_fraction=ROI_FRACTION,
         scan=ScanInfo(
             path=copy.relative_to(exp_folder).as_posix(),
             sha256=sha256_file(copy),
@@ -323,15 +319,9 @@ def measure_scan(
             height_px=h,
             has_icc=sc.info.has_icc,
         ),
-        detection=Detection(
-            method=loc.method,
-            flipped=loc.flipped,
-            reprojection_mm=loc.reprojection_mm,
-            scale_ratio=loc.scale_ratio,
-            homography=loc.homography.tolist(),
-        ),
-        readings=result.readings,
-        warnings=warnings + result.warnings,
+        created=_now(),
+        tool_version=__version__,
+        warnings=warnings,
     )
     out.mkdir(parents=True, exist_ok=True)
     json_path.write_text(measurements.to_json(), encoding="utf-8")
