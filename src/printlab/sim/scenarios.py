@@ -86,7 +86,7 @@ SCENARIOS: Final[dict[str, Scenario]] = {
         Scenario(
             "weak-block", block=0.9, description_it="l'inchiostro più denso lascia passare UV"
         ),
-        Scenario("very-weak-block", block=0.7, description_it="pellicola quasi trasparente"),
+        Scenario("very-weak-block", block=0.6, description_it="pellicola quasi trasparente"),
         Scenario("uneven-lamp", exposure=_gradient(0.12), description_it="lampada spostata"),
         Scenario("vignetting", exposure=_vignetting(0.15), description_it="centro più esposto"),
         Scenario(

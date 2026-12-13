@@ -9,6 +9,7 @@ from printlab.core.metrics import (
     PlateauZone,
     find_plateaus,
     noise_sigma,
+    pair_noise_sigma,
     quality,
     separable_count,
     usable_range,
@@ -88,3 +89,30 @@ def test_useful_levels_identity_and_posterized() -> None:
     # a chain with a strong blue plateau wastes codes after correction
     f = fit_response([0, 0.25, 0.5, 0.75, 1], [0, 0, 0, 0.5, 1])
     assert useful_levels_8bit(invert(f, LINEAR)) < 200
+
+
+def test_pair_noise_sigma_recovers_reading_noise() -> None:
+    rng = np.random.default_rng(3)
+    sigma = 0.004
+    u = rng.normal(0, sigma, 400) - rng.normal(0, sigma, 400)
+    z = rng.uniform(-1, 1, 400)
+    est = pair_noise_sigma(z, u)
+    assert est is not None
+    assert est == pytest.approx(sigma, rel=0.15)
+
+
+def test_pair_noise_sigma_removes_the_lamp_and_offset() -> None:
+    rng = np.random.default_rng(4)
+    z = np.linspace(-1, 1, 200)
+    noise = rng.normal(0, 0.002, 200) - rng.normal(0, 0.002, 200)
+    clean = pair_noise_sigma(z, noise)
+    lamp = pair_noise_sigma(z, noise + 0.01 + 0.08 * z)
+    assert clean is not None
+    assert lamp == pytest.approx(clean, rel=1e-9)
+
+
+def test_pair_noise_sigma_floor_and_too_few_pairs() -> None:
+    assert pair_noise_sigma([0.1, 0.2], [0.0, 0.0]) is None
+    assert pair_noise_sigma(np.arange(6.0), np.zeros(6), floor=0.001) == 0.001
+    with pytest.raises(ValueError, match="same length"):
+        pair_noise_sigma([1.0, 2.0], [1.0])

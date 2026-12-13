@@ -54,19 +54,23 @@ def noise_sigma(s: ArrayLike, m_paper: float, m_dmax: float) -> float:
 
 
 def pair_noise_sigma(
-    dx: ArrayLike, u: ArrayLike, floor: float = 0.0, *, min_pairs: int = 5
+    z: ArrayLike, u: ArrayLike, floor: float = 0.0, *, min_pairs: int = 5
 ) -> float | None:
-    """Noise of one reading from repeated pairs (MATH §5.3): ``u_i`` are the differences
-    between the two readings of step ``i``, ``dx_i`` their distance along x. A linear trend of
-    ``u`` against ``dx`` is the exposure gradient (MATH §2.4) and is removed; what is left is
-    repeatability: ``σ = 1.4826 · MAD(r) / √2`` (the difference of two readings has variance
-    2σ²). ``None`` with fewer than ``min_pairs`` pairs."""
-    dxv, uv = _vec("dx", dx), _vec("u", u)
-    if dxv.shape != uv.shape:
-        raise ValueError("dx and u must have the same length")
+    """Noise of one reading from repeated pairs (MATH §5.3).
+
+    ``u_i`` is the difference between the two readings of step ``i``; ``z_i`` the regressor of
+    its systematic part. An exposure gradient changes the dose by ``∝ x``; through the film the
+    tone moves by ``Δy ≈ k · Δx_i · (1 − p_i) · f'(p_i)`` (MATH §2.4), so with
+    ``z_i = Δx_i (1 − p_i) f'(p_i)`` the fit ``u = a + b·z`` removes lamp and offset. What is
+    left is repeatability: ``σ = 1.4826 · MAD(r) / √2`` (the difference of two readings has
+    variance 2σ²), at least ``floor``. ``None`` with fewer than ``min_pairs`` pairs.
+    """
+    zv, uv = _vec("z", z), _vec("u", u)
+    if zv.shape != uv.shape:
+        raise ValueError("z and u must have the same length")
     if uv.size < min_pairs:
         return None
-    trend = np.polyval(np.polyfit(dxv, uv, 1), dxv) if np.ptp(dxv) > 0 else np.median(uv)
+    trend = np.polyval(np.polyfit(zv, uv, 1), zv) if np.ptp(zv) > 0 else np.median(uv)
     r = uv - trend
     mad = float(np.median(np.abs(r - np.median(r))))
     return max(1.4826 * mad / float(np.sqrt(2.0)), floor)

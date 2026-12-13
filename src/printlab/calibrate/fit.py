@@ -4,6 +4,7 @@ Pure computation on a ``SheetMeasurements``: no file I/O. ``printlab.experiment`
 profile and the report.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -107,6 +108,13 @@ class NormalizedReading:
     y_raw: float
     suspicious: bool
 
+    @property
+    def p(self) -> float:
+        """The step value of a wedge reading (MATH §2.1)."""
+        if self.reading.p is None:
+            raise ValueError(f"{self.reading.id} has no step value")
+        return self.reading.p
+
 
 @dataclass(frozen=True)
 class WedgeFit:
@@ -158,14 +166,16 @@ def _normalized(readings: list[Reading], sign: float, refs: References) -> list[
     ]
 
 
-def reading_noise(readings: list[NormalizedReading], span: float) -> tuple[float, str]:
+def reading_noise(
+    readings: list[NormalizedReading], span: float, slope: Callable[[FloatArray], FloatArray]
+) -> tuple[float, str]:
     """Noise of one step reading in ``y`` units (MATH §5.3), and how it was estimated.
 
-    With the dual wedge every step is read twice, far apart on the sheet: the spread of the
-    differences ``u_i = y_i^A − y_i^B`` (minus their linear trend along x, which is the lamp)
-    measures the repeatability of a reading, coating and paper included:
-    ``σ = 1.4826 · MAD(u − trend) / √2``, on the steps that respond to the light. The floor is
-    the 8-bit quantization noise ``s_floor / span``. Without enough pairs: the pixel noise
+    With the dual wedge every step is read twice, far apart on the sheet: the differences
+    ``u_i = y_i^A − y_i^B``, once the lamp gradient is removed (``core.metrics.pair_noise_sigma``,
+    regressor ``Δx_i (1 − p_i) f'(p_i)``), measure the repeatability of a reading, coating and
+    paper included. Only steps that respond to the light are used. The floor is the 8-bit
+    quantization noise ``s_floor / span``. Without enough pairs: the pixel noise
     ``median(s_i) / span``, much larger (a median of thousands of pixels is far steadier than
     one pixel).
     """
@@ -177,14 +187,22 @@ def reading_noise(readings: list[NormalizedReading], span: float) -> tuple[float
         if wedge != "A" or b is None:
             continue
         if ACTIVE_Y[0] <= (a.y + b.y) / 2 <= ACTIVE_Y[1]:
-            rows.append((a.reading.x_mm - b.reading.x_mm, a.y - b.y))
+            rows.append((a.reading.x_mm - b.reading.x_mm, a.p, a.y - b.y))
     if rows:
-        dx, u = np.array(rows).T
-        sigma = pair_noise_sigma(dx, u, floor, min_pairs=MIN_PAIRS)
+        dx, p, u = np.array(rows).T
+        sigma = pair_noise_sigma(dx * (1 - p) * slope(p), u, floor, min_pairs=MIN_PAIRS)
         if sigma is not None:
             return sigma, "A/B"
     s = float(np.median([nr.reading.s for nr in readings]))
     return max(s / span, floor), "pixel"
+
+
+def _slope(response: Response, h: float = 0.01) -> Callable[[FloatArray], FloatArray]:
+    def d(p: FloatArray) -> FloatArray:
+        lo, hi = np.clip(p - h, 0, 1), np.clip(p + h, 0, 1)
+        return (response(hi) - response(lo)) / (hi - lo)
+
+    return d
 
 
 def fit_measurements(meas: SheetMeasurements, target: TargetSpec = LINEAR) -> WedgeFit:
@@ -199,11 +217,12 @@ def fit_measurements(meas: SheetMeasurements, target: TargetSpec = LINEAR) -> We
     sign = orientation(meas.space)
     wedge = a + b
     readings = _normalized(wedge, sign, refs)
-    sigma, sigma_source = reading_noise(readings, abs(refs.m_white - refs.m_dmax))
-    p = np.array([nr.reading.p for nr in readings], dtype=np.float64)
+    p = np.array([nr.p for nr in readings], dtype=np.float64)
     y = np.array([nr.y for nr in readings])
     w = np.array([nr.reading.w for nr in readings])
     response = fit_response(p, y, w)
+    span = abs(refs.m_white - refs.m_dmax)
+    sigma, sigma_source = reading_noise(readings, span, _slope(response))
     p_codes, y_merged, _ = merge_duplicates(p, y, w)
     lut = invert(response, target)
     predicted_y = response(lut(p_codes))

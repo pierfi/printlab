@@ -6,7 +6,7 @@ from typing import Final, Literal
 
 import numpy as np
 
-from printlab.calibrate.fit import WedgeFit
+from printlab.calibrate.fit import ACTIVE_Y, WedgeFit
 from printlab.core.metrics import LOW_RANGE_THRESHOLD, PLATEAU_BLUE_WARN_FRACTION, PlateauZone
 from printlab.model.profile import Diagnostic
 
@@ -17,7 +17,7 @@ UV_BLOCK_TOLERANCE: Final = 0.03
 DMAX_SIGMAS: Final = 3.0
 NONUNIFORM_THRESHOLD: Final = 0.03
 """Exposure error across the sheet, in ``y`` units, above which the lamp is flagged (R-14)."""
-UNIFORMITY_ACTIVE: Final = (0.05, 0.95)
+UNIFORMITY_ACTIVE: Final = ACTIVE_Y
 """Only steps with ``y`` in this range see the exposure: saturated steps do not (R-14, M4)."""
 MIN_ACTIVE_STEPS: Final = 4
 AUTOCORRECT_WHITE: Final = 0.995
@@ -122,7 +122,7 @@ class Uniformity:
     """Exposure error estimates in ``y`` units (R-14, MATH §2.4)."""
 
     gradient_x: float | None
-    """``|U|·W``: odd component along x, from the dual wedge."""
+    """``|U|·L``: odd component along x over the wedge width ``L``, from the dual wedge."""
     gradient_y: float | None
     """``|mean(u)|``: difference between the A and B rows."""
     strip_odd: float | None
@@ -145,7 +145,7 @@ def uniformity(fit: WedgeFit) -> Uniformity:
         dx, u = np.array(rows).T
         if np.ptp(dx) > 0:
             slope = float(np.polyfit(dx, u, 1)[0])
-            gx = abs(slope) * float(np.ptp(dx))
+            gx = abs(slope) * float(np.ptp(dx)) / 2  # |U| · wedge width (MATH §2.4)
         gy = abs(float(np.mean(u)))
     odd = even = None
     strip = fit.uniformity

@@ -88,7 +88,16 @@ U   = pendenza della regressione di u_i su x_i^A − x_i^B   (x = posizione oriz
 
 Le due letture si salvano **sempre separate** nelle misure e nel profilo (`data` contiene una voce per gradino e per scala): `u_i` e `U` servono alla diagnosi `NONUNIFORM_EXPOSURE` (M4). L'unione A/B avviene solo come ingresso del fit (§5.2), con i pesi della §3.2.
 
-Se `|U| · larghezza_scala` supera una soglia (default 0,03 in unità `y`), il report segnala "esposizione disuniforme" (Notion, risoluzione problemi). La media A/B compensa al primo ordine un gradiente lineare.
+Se `|U| · larghezza_scala` supera una soglia (default 0,03 in unità `y`, provvisoria: R-14), il report segnala "esposizione disuniforme" (Notion, risoluzione problemi). La media A/B compensa al primo ordine un gradiente lineare. Nella regressione entrano solo i gradini con `0,05 ≤ y ≤ 0,95`: quelli saturi (blu pieno o carta) non vedono la differenza di esposizione e diluirebbero `U`.
+
+`NONUNIFORM_EXPOSURE` scatta se supera 0,03 almeno una delle tre stime:
+
+```
+gradiente laterale     |U| · L              L = larghezza della scala (mezzo intervallo di x^A − x^B)
+gradiente verticale    |media(u_i)|         la riga A più o meno esposta della riga B
+vignettatura           |c₂| · (L_s/2)²      c₂ = termine quadratico della parabola y(x) sulla striscia UNIFORMITY
+                                            (x centrato, L_s = lunghezza della striscia): centro contro bordi
+```
 
 La scala doppia vede e annulla solo la componente **dispari** dell'errore d'esposizione lungo x (le due scale sono simmetriche rispetto al centro); un gradiente verticale compare come media di `u_i` diversa da zero; la vignettatura (componente **pari**) non è né annullata né vista da `U` (R-14). Per questo il foglio ha una striscia `UNIFORMITY` a mezzotono costante su tutta la larghezza: il suo profilo lungo x misura direttamente la componente pari.
 
@@ -147,6 +156,8 @@ Attenzione: senza un riferimento noto la scansione del laboratorio è **codifica
 y_i = (m_i − m_Dmax) / (m_paper − m_Dmax)
 ```
 
+La formula vale in ogni spazio, con il segno giusto: in `density` la carta ha `m` **più basso** del Dmax, e il codice nega `m` prima di normalizzare (rapporto identico, ma i controlli "la carta è più chiara del Dmax" restano gli stessi). Se `REF_INK` non è più chiaro di `REF_DMAX` la stampa non ha contrasto e il fit si ferma con un messaggio.
+
 `m_paper` è il riquadro `REF_PAPER` coperto dal cartoncino; se manca, o non era coperto, si usa `REF_INK` con avviso. In alternativa si può indicare un margine di carta coperto fuori dalla pellicola come rettangolo in mm nel riferimento del foglio (`--paper x,y,l,h`, valori negativi = fuori dalla pellicola): sostituisce il riquadro del foglio, e l'overlay di controllo lo mostra. Valori fuori da `[0,1]` di poco (rumore) vengono tagliati, di molto (> 0,05) generano un avviso di misura sospetta.
 
 ---
@@ -184,7 +195,23 @@ Precisazioni (R-05):
 
 ### 5.3 Plateau
 
-Rumore di misura tipico `σ = mediana(s_i) / (m_paper − m_Dmax)` (in unità `y`, ridotto per la ROI se si usa la media). Un tratto tra due gradini è **non separabile** se
+`σ` è il rumore di **una lettura** di gradino, in unità `y`: quanto cambierebbe la lettura stampando e misurando di nuovo lo stesso valore. Non è il rumore dei pixel `s_i`: la mediana di migliaia di pixel è molto più stabile di un pixel, e usare `s_i` (decine di volte più grande) farebbe vedere plateau dove la stampa distingue benissimo i gradini.
+
+Con la scala doppia ogni gradino è stampato e letto due volte, lontano sul foglio, e la differenza `u_i = y_i^A − y_i^B` contiene stesura, carta, grana e scansione. La parte sistematica è la lampada: una dose che cambia lungo x di `ΔE ∝ Δx` sposta il tono di
+
+```
+Δy ≈ k · Δx_i · (1 − p_i) · f'(p_i)        (la dose passa attraverso la pellicola: 1 − p, poi la pendenza della risposta)
+```
+
+per cui si stima, sui gradini con `0,05 ≤ y ≤ 0,95`:
+
+```
+z_i = (x_i^A − x_i^B) · (1 − p_i) · f'(p_i)       f' dalla risposta stimata (§5.2), differenze centrali
+r_i = u_i − (a + b·z_i)                           regressione lineare: toglie offset e lampada
+σ   = max( 1,4826 · MAD(r_i) / √2 ,  s_floor / (m_paper − m_Dmax) )
+```
+
+(`/√2` perché la differenza di due letture ha varianza `2σ²`; `s_floor` della §3.2). Servono almeno 5 coppie; senza scala doppia si ripiega su `σ = mediana(s_i) / (m_paper − m_Dmax)`, molto prudente, e il report indica quale stima ha usato. Un tratto tra due gradini è **non separabile** se
 
 ```
 ŷ_{i+1} − ŷ_i < k · σ        (k = 2 default)
@@ -204,8 +231,13 @@ La curva non "inventa" separazione dove non c'è: nei plateau l'inversa salta il
 | Controllo | Condizione | Messaggio |
 |---|---|---|
 | Blocco UV insufficiente | `y(REF_INK) < 1 − 0.03` cioè l'inchiostro massimo non arriva al bianco carta | "La pellicola non protegge abbastanza le luci: la curva non può restituire il bianco." |
-| Dmax incoerente | `m(p=0 della scala)` diverso da `m_Dmax` oltre 3σ | "La zona trasparente della scala non corrisponde al riferimento: controlla esposizione/contatto." |
+| Dmax incoerente | `m(p=0 della scala)` (media pesata A/B) diverso da `m_Dmax` oltre `3 · mediana(s_i)` | "La zona trasparente della scala non corrisponde al riferimento: controlla esposizione/contatto." |
 | Gamma utile | `ŷ_max − ŷ_min` | numero riportato; se < 0,8 → avviso |
+| Riferimento carta esposto | `REF_PAPER` più vicino a `REF_DMAX` che a `REF_INK` (§3.4) | `PAPER_REF_EXPOSED`: il cartoncino non c'era; si normalizza su `REF_INK`, e il blocco UV non si può verificare (`UV_BLOCK_UNVERIFIED`, nota) |
+| Lettura fuori scala | `y_i` grezzo fuori da `[−0,05; 1,05]` | `READING_OUT_OF_RANGE`: misura sospetta (§3.4) |
+| Scansione corretta | un riferimento saturo, o il riferimento più chiaro ≥ 0,995 o il più scuro ≤ 0,005 del fondo scala (spazi `red`, `luma`, `lstar`) | `SCAN_AUTOCORRECTED`: livelli automatici dello scanner |
+
+Per Dmax la soglia usa il rumore dei pixel, non il `σ` della §5.3: le due zone hanno forma e bordi diversi (sfocatura del contatto), e una soglia di pochi millesimi segnalerebbe differenze innocue.
 
 ---
 
