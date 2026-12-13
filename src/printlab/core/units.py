@@ -75,3 +75,36 @@ def from_uint16(codes: NDArray[np.uint16]) -> NDArray[np.float32]:
     if codes.dtype != np.uint16:
         raise TypeError(f"expected uint16, got {codes.dtype}")
     return (codes.astype(np.float64) / MAX_16BIT).astype(np.float32)
+
+
+def _bayer(n: int) -> NDArray[np.int64]:
+    """Bayer index matrix of size n×n (n a power of two), values 0 … n²−1."""
+    m = np.zeros((1, 1), dtype=np.int64)
+    while m.shape[0] < n:
+        m = np.block([[4 * m, 4 * m + 2], [4 * m + 3, 4 * m + 1]])
+    return m
+
+
+BAYER_8 = _bayer(8)
+
+
+def to_uint8_ordered_dither(img: ArrayLike) -> NDArray[np.uint8]:
+    """Quantize ``[0, 1]`` to 8 bit with 8×8 ordered (Bayer) dithering, deterministic.
+
+    ``q = ⌊255 v + t⌋`` with thresholds ``t = (B + 0.5) / 64`` in ``(0, 1)``: values exactly
+    representable at 8 bit (``v = k/255``) stay exactly ``k`` everywhere, so wedge patches remain
+    uniform; intermediate values become a fine pattern whose mean is ``255 v``.
+    """
+    arr = np.asarray(img, dtype=np.float64)
+    if arr.ndim != 2:
+        raise ValueError("dithering expects a 2-D image")
+    if np.any((arr < 0) | (arr > 1)) or not np.all(np.isfinite(arr)):
+        raise ValueError("image values must be finite and in [0, 1]")
+    h, w = arr.shape
+    t = (BAYER_8.astype(np.float64) + 0.5) / 64
+    tiles = np.tile(t, (-(-h // 8), -(-w // 8)))[:h, :w]
+    # snap values within 1e-9 of an exact code, so float noise cannot drop k to k-1
+    scaled = arr * MAX_8BIT
+    near = np.round(scaled)
+    scaled = np.where(np.abs(scaled - near) < 1e-9, near, scaled)
+    return np.clip(np.floor(scaled + tiles), 0, MAX_8BIT).astype(np.uint8)

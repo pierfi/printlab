@@ -1,0 +1,16 @@
+# Teoria
+
+Questi capitoli spiegano la teoria su cui si basa Print Lab: la catena tonale della stampa a contatto, come la si misura, la matematica che la corregge, la geometria che rende la misura automatica, i file che vanno al laboratorio. Il codice è l'applicazione pratica di ciò che è scritto qui; ogni capitolo indica dove.
+
+Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si spiega *perché* funzionano.
+
+| # | Capitolo | In pratica |
+|---|---|---|
+| 1 | [La catena tonale](01-catena-tonale.md) | perché serve una curva; positivo, negativo, specchio |
+| 2 | [Misurare una stampa](02-misura.md) | riflettanza, densità, gamma dello scanner, canale rosso, normalizzazione |
+| 3 | [Regressione monotona e inversione](03-regressione-monotona.md) | PAVA, PCHIP, curva inversa, composizione delle correzioni |
+| 4 | [Marker fiduciali e geometria](04-marker-e-geometria.md) | ArUco, omografia, pellicola capovolta |
+| 5 | [File per la stampa](05-file-per-la-stampa.md) | ppi, TIFF, quantizzazione, dithering |
+| 6 | [Uniformità dell'esposizione](06-uniformita.md) | scala doppia, componenti pari e dispari |
+
+Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.
