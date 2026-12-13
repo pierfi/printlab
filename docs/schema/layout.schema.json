@@ -1,0 +1,243 @@
+{
+  "$defs": {
+    "Marker": {
+      "additionalProperties": false,
+      "properties": {
+        "cx_mm": {
+          "title": "Cx Mm",
+          "type": "number"
+        },
+        "cy_mm": {
+          "title": "Cy Mm",
+          "type": "number"
+        },
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "side_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Side Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "cx_mm",
+        "cy_mm",
+        "side_mm"
+      ],
+      "title": "Marker",
+      "type": "object"
+    },
+    "Page": {
+      "additionalProperties": false,
+      "properties": {
+        "height_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Height Mm",
+          "type": "number"
+        },
+        "ppi": {
+          "exclusiveMinimum": 0,
+          "maximum": 2880,
+          "title": "Ppi",
+          "type": "integer"
+        },
+        "width_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Width Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width_mm",
+        "height_mm",
+        "ppi"
+      ],
+      "title": "Page",
+      "type": "object"
+    },
+    "Patch": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index"
+        },
+        "kind": {
+          "enum": [
+            "wedge",
+            "ref_dmax",
+            "ref_ink",
+            "blank_film",
+            "photo",
+            "control_strip"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "p": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P"
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "wedge": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wedge"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "rect"
+      ],
+      "title": "Patch",
+      "type": "object"
+    },
+    "Rect": {
+      "additionalProperties": false,
+      "properties": {
+        "h_mm": {
+          "exclusiveMinimum": 0,
+          "title": "H Mm",
+          "type": "number"
+        },
+        "w_mm": {
+          "exclusiveMinimum": 0,
+          "title": "W Mm",
+          "type": "number"
+        },
+        "x_mm": {
+          "minimum": 0,
+          "title": "X Mm",
+          "type": "number"
+        },
+        "y_mm": {
+          "minimum": 0,
+          "title": "Y Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_mm",
+        "y_mm",
+        "w_mm",
+        "h_mm"
+      ],
+      "title": "Rect",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "marker_dictionary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Marker Dictionary"
+    },
+    "markers": {
+      "items": {
+        "$ref": "#/$defs/Marker"
+      },
+      "title": "Markers",
+      "type": "array"
+    },
+    "mirrored": {
+      "default": true,
+      "title": "Mirrored",
+      "type": "boolean"
+    },
+    "page": {
+      "$ref": "#/$defs/Page"
+    },
+    "patches": {
+      "items": {
+        "$ref": "#/$defs/Patch"
+      },
+      "title": "Patches",
+      "type": "array"
+    },
+    "schema": {
+      "const": "printlab.layout/1",
+      "default": "printlab.layout/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sheet_id": {
+      "minLength": 1,
+      "title": "Sheet Id",
+      "type": "string"
+    },
+    "tiff_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tiff Sha256"
+    },
+    "values_8bit_exact": {
+      "default": true,
+      "title": "Values 8Bit Exact",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "sheet_id",
+    "page"
+  ],
+  "title": "SheetLayout",
+  "type": "object"
+}

@@ -24,7 +24,7 @@ Regole fisse:
 1. **La curva si applica sempre al positivo, prima dell'inversione.** Pipeline: `p → p' = c(p) → n = 1 − p' → specchiatura → file`.
 2. **La specchiatura avviene una sola volta, nel tool.** Il laboratorio non specchia.
 3. Tutto il calcolo interno è in `float64`; le immagini in memoria sono `float32` in `[0,1]`; i file sono **16 bit** salvo richiesta esplicita.
-4. Le misure fisiche sono in **millimetri**; la risoluzione di uscita in **ppi** (pixel per pollice). `px = round(mm / 25.4 × ppi)`.
+4. Le misure fisiche sono in **millimetri**; la risoluzione di uscita in **ppi** (pixel per pollice). `px = round(mm / 25.4 × ppi)`, con arrotondamento metà in su (§2.1).
 5. Ogni profilo dichiara esplicitamente: spazio di misura, canale, obiettivo `g`, convenzione di applicazione (`applied_to: positive_before_inversion`), `mirrored: true`.
 
 Con queste convenzioni `f`, `g` e `c` sono tutte **crescenti**: più chiaro nel positivo ⇒ più chiaro in stampa. Questo evita la classica confusione "curva per il positivo o per il negativo".
@@ -49,6 +49,8 @@ p_i ← round(255 · p_i) / 255
 
 Il tool salva nel layout i valori **effettivamente scritti** (non quelli teorici) e li usa nel fit.
 Con N = 21 la differenza massima è < 0,2 % del range: piccola, ma registrata.
+
+Qui e in tutto il tool `round` è l'arrotondamento **metà in su** (`⌊x + 0,5⌋`), non quello bancario di Python/NumPy (R-05). Conta solo nei pareggi esatti: con N = 31 si ha `255 · p_i = 8,5 · i`, e i gradini dispari salgono di mezzo codice (differenza massima 0,5/255).
 
 ### 2.2 Il foglio è progettato come positivo
 
@@ -155,6 +157,10 @@ Algoritmo Pool Adjacent Violators: si scorrono i punti; quando un blocco viola l
 
 `f(p) = PCHIP(p_i, ŷ_i)` (Fritsch–Carlson, `scipy.interpolate.PchipInterpolator`): continua, monotona dove i dati sono monotoni, senza oscillazioni. I tratti piatti di `ŷ` restano piatti.
 
+Precisazioni (R-05):
+- prima del PAVA le letture con lo stesso `p` (es. scala doppia A/B) si uniscono in un nodo: media pesata, pesi sommati. PCHIP non accetta nodi duplicati;
+- fuori dall'intervallo dei nodi `f` è **costante** (valore del nodo estremo): nessuna estrapolazione polinomiale.
+
 ### 5.3 Plateau
 
 Rumore di misura tipico `σ = mediana(s_i) / (m_paper − m_Dmax)` (in unità `y`, ridotto per la ROI se si usa la media). Un tratto tra due gradini è **non separabile** se
@@ -202,7 +208,7 @@ Nota: un obiettivo "lineare" in `red` non è percettivamente uniforme. Per scegl
 ### 7.1 Inversione numerica
 
 1. Campionare `f` su griglia densa `q_k = k/(K−1)`, `K = 4096`.
-2. Rendere la sequenza strettamente crescente: `F_k = max_{j≤k}(f(q_j)) + k·ε`, `ε = 10⁻⁹`.
+2. Rendere la sequenza strettamente crescente: `F_k = max_{j≤k}(f(q_j)) + k·ε`, `ε = 10⁻⁹` (prima il massimo cumulativo, poi `ε`; il prototipo fa il contrario, con lo stesso risultato su dati monotoni).
 3. `c(p) = interp(g(p), F, q)` con `g(p)` tagliato in `[F_0, F_{K−1}]`.
 
 Round-trip verificato nel prototipo: errore massimo `4·10⁻⁶` su una funzione nota.
