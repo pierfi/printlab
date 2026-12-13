@@ -12,6 +12,8 @@ uv run printlab --help
 uv run pytest -q
 ```
 
+Per provare senza foto reali: `uv run printlab sample-photo foto-prova.tif` genera una foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso), utilizzabile per esempio con `printlab sheet CAL-01 --photo foto-prova.tif`.
+
 ## Documentazione
 
 - [`docs/PLAN.md`](docs/PLAN.md) — obiettivi, architettura, milestone
