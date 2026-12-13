@@ -35,9 +35,23 @@ y = (m − m_Dmax) / (m_paper − m_Dmax)
 
 Una zona uniforme scansionata contiene rumore, granulosità della carta, polvere e fibre. La media ne è influenzata; la **mediana** no, finché i pixel anomali sono meno della metà. La dispersione si stima con la **MAD** (deviazione assoluta mediana): `s = 1,4826 · mediana(|x − mediana(x)|)`, che per un rumore gaussiano coincide con la deviazione standard ma non si lascia trascinare dai granelli di polvere. Si misura solo la parte centrale della zona (60 % del lato) per stare lontani dai bordi, dove la diffusione della luce mescola le zone vicine.
 
+La robustezza ha un limite preciso, il **punto di rottura**: mediana e MAD resistono finché i pixel anomali sono meno della metà, e fino a quel punto *non li vedono*. Un graffio che attraversa il 10 % della zona lascia `s` quasi uguale. Per accorgersene serve un'altra statistica: la frazione di pixel lontani dalla mediana più di 5 volte `s`. Con rumore gaussiano questa frazione è circa 6 su 10 milioni; se supera il 2 %, nella zona c'è qualcosa che non è rumore. Mediana e MAD danno il valore, la frazione di pixel anomali dice se c'è qualcosa da controllare.
+
 Ogni lettura riceve un peso inversamente proporzionale alla sua varianza, `w = n / max(s², s_floor²)`, dove `n` è il numero di pixel. Il pavimento `s_floor` (l'errore di quantizzazione di una scansione a 8 bit, `1/(255·√12)`) evita che una zona perfettamente liscia riceva peso infinito.
+
+## Linearizzare lo scanner
+
+Senza un riferimento, l'ipotesi più ragionevole sulla codifica di una scansione è quella standard, **sRGB**: lineare vicino al nero, poi una potenza 2,4:
+
+```
+v ≤ 0,04045:  R = v / 12,92          altrimenti:  R = ((v + 0,055) / 1,055)^2,4
+```
+
+È un'ipotesi, non una misura: lo scanner del laboratorio può avere una curva diversa. Per il fit nel canale rosso non importa, perché basta la monotonia. Per la densità e per `L*` invece l'errore della linearizzazione finisce tutto nei numeri. Per questo Print Lab le calcola solo su richiesta esplicita, fino a quando una scala di grigi di densità note, scansionata insieme alla stampa, permetterà di misurare la curva vera dello scanner.
 
 ## Nel codice
 
 - Normalizzazione e pesi: [`core/tonal.py`](../../src/printlab/core/tonal.py) (`normalize`, `patch_weight`).
 - Rumore e gradini separabili: [`core/metrics.py`](../../src/printlab/core/metrics.py).
+- Zona centrale, mediana, MAD, pixel anomali: [`measure/sample.py`](../../src/printlab/measure/sample.py).
+- Spazi di misura e linearizzazione: [`measure/spaces.py`](../../src/printlab/measure/spaces.py).

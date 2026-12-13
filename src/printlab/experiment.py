@@ -3,21 +3,35 @@
 Generated files can be regenerated with ``force``; input files (scans, photos) are never written.
 """
 
+import shutil
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
+
 from printlab.io.hashing import sha256_file
-from printlab.io.images import read_photo_gray, write_tiff
+from printlab.io.images import read_photo_gray, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
+from printlab.measure.overlay import draw_overlay
+from printlab.measure.run import measure_sheet
+from printlab.measure.sample import ROI_FRACTION, RectMM, SamplingError
+from printlab.measure.spaces import SpaceUnavailableError, linearization
+from printlab.model.common import MeasurementSpace, Process
 from printlab.model.experiment import ExperimentManifest, FileRecord
 from printlab.model.layout import SheetLayout
+from printlab.model.measurement import Detection, ScanInfo, SheetMeasurements
 from printlab.targets.sheet import SheetSpec, build_sheet
 from printlab.version import __version__
 
 MANIFEST = "manifest.json"
 SHEET_FOLDER = {"v0": "02_sheet_v0"}
+SCAN_FOLDER = {"v0": "05_scan_v0"}
+PROFILE_FOLDER = {"v0": "06_profile_v0"}
+MEASUREMENTS_FILE = "measurements.json"
+OVERLAY_FILE = "overlay.png"
+DPI_MISMATCH = 0.01
 
 
 class ExperimentError(Exception):
@@ -153,13 +167,181 @@ def write_cards(
 
 def generate_labcard(exp_folder: Path, kind: CardKind, version: str = "v0") -> list[Path]:
     manifest = load_manifest(exp_folder)
+    layout = load_layout(exp_folder, version)
+    out = exp_folder / SHEET_FOLDER[version]
+    written = write_cards(exp_folder, manifest, layout, out, (kind,))
+    save_manifest(exp_folder, manifest)
+    return written
+
+
+def load_layout(exp_folder: Path, version: str = "v0") -> SheetLayout:
     out = exp_folder / SHEET_FOLDER.get(version, "")
     layouts = sorted(out.glob("*.layout.json")) if out.is_dir() else []
     if not layouts:
         raise ExperimentError(
             f"nessun foglio {version} in {exp_folder}: esegui prima 'printlab sheet'."
         )
-    layout = SheetLayout.from_json(layouts[0].read_bytes())
-    written = write_cards(exp_folder, manifest, layout, out, (kind,))
+    return SheetLayout.from_json(layouts[0].read_bytes())
+
+
+def default_space(process: Process) -> MeasurementSpace:
+    """MATH §3.3: red channel for cyanotype, luminance for neutral or warm processes."""
+    return "red" if process == Process.CYANOTYPE_CLASSIC else "luma"
+
+
+def import_scan(exp_folder: Path, scan: Path, version: str = "v0") -> Path:
+    """Copy the scan into the experiment (step 5 folder) unless it is already there. The
+    original is never modified; an existing copy with different content is never replaced."""
+    if not scan.is_file():
+        raise ExperimentError(f"scansione non trovata: {scan}")
+    dest_dir = exp_folder / SCAN_FOLDER[version]
+    dest = dest_dir / scan.name
+    if scan.resolve() == dest.resolve():
+        return dest
+    if dest.exists():
+        if sha256_file(dest) != sha256_file(scan):
+            raise ExperimentError(
+                f"{dest} esiste già con un contenuto diverso: le scansioni non si sovrascrivono. "
+                "Rinomina il nuovo file."
+            )
+        return dest
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(scan, dest)
+    return dest
+
+
+@dataclass(frozen=True)
+class MeasureOutputs:
+    scan: Path
+    measurements_path: Path
+    overlay: Path
+    measurements: SheetMeasurements
+
+
+def _parse_dpi(
+    info_ppi: tuple[float, float] | None, dpi: float | None
+) -> tuple[float, str, list[str]]:
+    warnings: list[str] = []
+    if dpi is not None:
+        if info_ppi is not None and abs(info_ppi[0] / dpi - 1) > DPI_MISMATCH:
+            warnings.append(f"Il file dichiara {info_ppi[0]:g} dpi, uso {dpi:g} dpi come indicato.")
+        return dpi, "option", warnings
+    if info_ppi is None:
+        raise ExperimentError(
+            "la scansione non dichiara la risoluzione: indicala con --dpi (es. --dpi 600)."
+        )
+    if abs(info_ppi[0] / info_ppi[1] - 1) > DPI_MISMATCH:
+        warnings.append(
+            f"Risoluzione diversa in x e y ({info_ppi[0]:g} × {info_ppi[1]:g} dpi): uso x."
+        )
+    return info_ppi[0], "file", warnings
+
+
+def measure_scan(
+    exp_folder: Path,
+    scan: Path,
+    *,
+    version: str = "v0",
+    dpi: float | None = None,
+    space: MeasurementSpace | None = None,
+    allow_provisional: bool = False,
+    corners: np.ndarray | None = None,
+    flipped: bool = False,
+    paper: RectMM | None = None,
+    force: bool = False,
+) -> MeasureOutputs:
+    """Step 6, first half: import the scan, locate the sheet, read every zone, write
+    ``measurements.json`` and the control overlay (MATH §3)."""
+    manifest = load_manifest(exp_folder)
+    if version not in SCAN_FOLDER:
+        raise ExperimentError(f"versione '{version}' non ancora supportata (M5)")
+    layout = load_layout(exp_folder, version)
+    out = exp_folder / PROFILE_FOLDER[version]
+    json_path, overlay_path = out / MEASUREMENTS_FILE, out / OVERLAY_FILE
+    if json_path.exists() and not force:
+        raise ExperimentError(
+            f"{json_path} esiste già: usa --force per rifare la misura (la scansione resta)."
+        )
+    copy = import_scan(exp_folder, scan, version)
+    try:
+        sc = read_scan(copy)
+    except ValueError as exc:
+        raise ExperimentError(str(exc)) from exc
+    dpi_value, dpi_source, warnings = _parse_dpi(sc.info.ppi, dpi)
+    space = space or default_space(manifest.process)
+    if sc.bits == 8:
+        warnings.append(
+            "Scansione a 8 bit: la scheda chiede 16 bit per canale; la misura è più rumorosa."
+        )
+    if sc.channels == 1 and space == "red":
+        warnings.append(
+            "Scansione in scala di grigi: il canale rosso non c'è, uso il grigio (meno gamma "
+            "utile per la cianotipia). La scheda chiede RGB."
+        )
+    if sc.info.has_icc:
+        warnings.append(
+            "La scansione contiene un profilo ICC: viene ignorato, i valori si usano come sono."
+        )
+    try:
+        result = measure_sheet(
+            sc.as_float32(),
+            dpi_value,
+            layout,
+            space=space,
+            detect_channel=sc.red_or_gray(),
+            corners=corners,
+            flipped=flipped,
+            paper=paper,
+            allow_provisional=allow_provisional,
+        )
+    except LookupError as exc:
+        raise ExperimentError(
+            f"foglio non trovato nella scansione ({exc}). Se i marker non sono leggibili, "
+            "indica a mano i centri dei 4 marker con --corners."
+        ) from exc
+    except (SamplingError, SpaceUnavailableError, ValueError) as exc:
+        raise ExperimentError(str(exc)) from exc
+    loc = result.location
+    h, w = sc.data.shape[:2]
+    measurements = SheetMeasurements(
+        experiment_id=manifest.id,
+        sheet_id=layout.sheet_id,
+        created=_now(),
+        tool_version=__version__,
+        layout_sha256=layout.design_sha256 or "0" * 64,
+        space=space,
+        linearization=linearization(space),
+        roi_fraction=ROI_FRACTION,
+        scan=ScanInfo(
+            path=copy.relative_to(exp_folder).as_posix(),
+            sha256=sha256_file(copy),
+            dpi=dpi_value,
+            dpi_source=dpi_source,
+            bits=sc.bits,
+            channels=sc.channels,
+            width_px=w,
+            height_px=h,
+            has_icc=sc.info.has_icc,
+        ),
+        detection=Detection(
+            method=loc.method,
+            flipped=loc.flipped,
+            reprojection_mm=loc.reprojection_mm,
+            scale_ratio=loc.scale_ratio,
+            homography=loc.homography.tolist(),
+        ),
+        readings=result.readings,
+        warnings=warnings + result.warnings,
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(measurements.to_json(), encoding="utf-8")
+    draw_overlay(overlay_path, sc.red_or_gray(), layout, loc, result.zones, result.readings)
+
+    record_file(manifest, exp_folder, copy, "scan", "5")
+    record_file(manifest, exp_folder, json_path, "measurements", "6")
+    record_file(manifest, exp_folder, overlay_path, "overlay", "6")
+    step5 = next(s for s in manifest.steps if s.number == "5")
+    if step5.status == "todo":
+        mark_step(manifest, "5", date.today())
     save_manifest(exp_folder, manifest)
-    return written
+    return MeasureOutputs(copy, json_path, overlay_path, measurements)

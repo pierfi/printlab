@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 
 from printlab.config import experiments_root
-from printlab.experiment import ExperimentError, generate_labcard, generate_sheet
+from printlab.experiment import ExperimentError, generate_labcard, generate_sheet, measure_scan
 from printlab.model.common import Process
 from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
 from printlab.version import __version__
@@ -224,3 +224,113 @@ def labcard(
         raise typer.Exit(code=1) from exc
     for path in paths:
         typer.echo(f"Scheda: {path}")
+
+
+class SpaceChoice(StrEnum):
+    red = "red"
+    luma = "luma"
+    lstar = "lstar"
+    density = "density"
+
+
+def _numbers(text: str, count: int, what: str) -> list[float]:
+    try:
+        values = [float(v) for v in re.split(r"[;,\s]+", text.strip()) if v]
+    except ValueError:
+        values = []
+    if len(values) != count:
+        typer.echo(f"{what}: servono {count} numeri, ricevuto '{text}'.", err=True)
+        raise typer.Exit(code=2)
+    return values
+
+
+@app.command()
+def measure(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    scan: Annotated[
+        Path, typer.Argument(help="Scansione TIFF del laboratorio (non viene mai modificata).")
+    ],
+    dpi: Annotated[
+        float | None, typer.Option(help="Risoluzione della scansione, se il file non la dichiara.")
+    ] = None,
+    space: Annotated[
+        SpaceChoice | None,
+        typer.Option(help="Spazio di misura (default: red per la cianotipia, luma per Pt/Pd)."),
+    ] = None,
+    provisional_space: Annotated[
+        bool,
+        typer.Option(help="Permette lstar e density con la decodifica sRGB provvisoria (R4)."),
+    ] = False,
+    paper: Annotated[
+        str | None,
+        typer.Option(
+            help="Margine di carta coperto (REF_PAPER): 'x,y,l,h' in mm nel riferimento del "
+            "foglio (origine in alto a sinistra della pellicola, valori negativi = fuori)."
+        ),
+    ] = None,
+    corners: Annotated[
+        str | None,
+        typer.Option(
+            help="Fallback manuale: centri dei 4 marker in pixel, 'x1,y1;x2,y2;x3,y3;x4,y4', in "
+            "alto a sinistra, alto a destra, basso a destra, basso a sinistra."
+        ),
+    ] = None,
+    flipped: Annotated[
+        bool, typer.Option(help="Con --corners: la stampa è specchiata (R letta al contrario).")
+    ] = False,
+    force: Annotated[bool, typer.Option(help="Rifà una misura già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 6: rileva il foglio nella scansione, misura le zone, scrive measurements.json e
+    l'overlay di controllo."""
+    import numpy as np
+
+    from printlab.measure.sample import RectMM
+
+    folder = _experiment(experiment_id, root)
+    paper_rect = None
+    if paper is not None:
+        x, y, w, h = _numbers(paper, 4, "--paper")
+        if w <= 0 or h <= 0:
+            typer.echo("--paper: larghezza e altezza devono essere positive.", err=True)
+            raise typer.Exit(code=2)
+        paper_rect = RectMM(x, y, w, h)
+    corner_pts = None
+    if corners is not None:
+        corner_pts = np.array(_numbers(corners, 8, "--corners"), dtype=np.float64).reshape(4, 2)
+    elif flipped:
+        typer.echo("--flipped vale solo insieme a --corners.", err=True)
+        raise typer.Exit(code=2)
+    try:
+        out = measure_scan(
+            folder,
+            scan,
+            dpi=dpi,
+            space=None if space is None else space.value,
+            allow_provisional=provisional_space,
+            corners=corner_pts,
+            flipped=flipped,
+            paper=paper_rect,
+            force=force,
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    m = out.measurements
+    d = m.detection
+    rep = "n/d" if d.reprojection_mm is None else f"{d.reprojection_mm:.2f} mm"
+    typer.echo(f"Scansione: {out.scan} ({m.scan.dpi:g} dpi, {m.scan.bits} bit)")
+    typer.echo(
+        f"Foglio: {'marker' if d.method == 'aruco' else 'punti manuali'}, riproiezione {rep}, "
+        f"scala {d.scale_ratio:.3f}{', SPECCHIATO' if d.flipped else ''}"
+    )
+    a, b = m.wedge("A"), m.wedge("B")
+    typer.echo(f"Misure ({m.space}): {len(a)} + {len(b)} gradini, {len(m.readings)} zone in tutto")
+    for kind in ("ref_dmax", "ref_ink", "ref_paper"):
+        r = m.reference(kind)
+        if r is not None:
+            typer.echo(f"  {kind.upper()}: m = {r.m:.4f} (s = {r.s:.4f})")
+    typer.echo(f"Misure: {out.measurements_path}")
+    typer.echo(f"Overlay da controllare: {out.overlay}")
+    for w_ in m.warnings:
+        typer.echo(f"Attenzione: {w_}")

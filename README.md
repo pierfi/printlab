@@ -2,7 +2,7 @@
 
 Strumento locale per calibrare negativi digitali per stampe a contatto (cianotipia, poi platino-palladio) e preparare negativi pronti da far stampare a un laboratorio fine art.
 
-> Stato: in sviluppo (M2: foglio di calibrazione e schede per il laboratorio). Il README completo arriva con la v1.0 (M9).
+> Stato: in sviluppo (M3: misura dalla scansione; M2: foglio di calibrazione e schede per il laboratorio). Il README completo arriva con la v1.0 (M9).
 
 ## Installazione (WSL)
 

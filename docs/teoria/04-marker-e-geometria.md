@@ -44,10 +44,23 @@ Con i soli 4 **centri** dei marker l'omografia passa esattamente per i punti: l'
 
 Con l'omografia ogni rettangolo del layout (in mm) si proietta nell'immagine e si misura.
 
+### Controllare l'omografia
+
+L'errore di riproiezione dice se i marker concordano tra loro. Un secondo controllo indipendente è la **scala**: derivando l'omografia al centro del foglio si ottiene quanti pixel corrispondono a un millimetro, e il valore deve tornare con i dpi dichiarati dal file (`dpi / 25,4`) entro il 5 %. Se non torna, o il file dichiara una risoluzione sbagliata, o qualcuno ha ridimensionato la scansione, oppure la pellicola non è stata stampata al 100 %.
+
+### Pellicola capovolta e specchio nell'omografia
+
+Quando i marker si leggono solo sull'immagine ribaltata, i loro angoli sono in coordinate di quell'immagine. Riportandoli all'immagine originale (`x → W − 1 − x`) lo specchio entra nell'omografia, che ha allora determinante negativo, e le zone si misurano sulla scansione così com'è.
+
+### Quando i marker non si leggono
+
+Se la stampa è troppo debole o rovinata, restano i **4 centri** dei marker indicati a mano. Con 4 punti l'omografia è determinata esattamente: non c'è più un errore residuo per giudicarla, quindi il controllo passa all'occhio, sull'overlay che disegna tutte le zone misurate sulla scansione.
+
 ## Nel codice
 
 - Generazione e posizione dei marker: [`targets/markers.py`](../../src/printlab/targets/markers.py).
-- Rilevamento, omografia, specchio: [`measure/detect.py`](../../src/printlab/measure/detect.py).
+- Rilevamento, omografia, specchio, angoli manuali: [`measure/detect.py`](../../src/printlab/measure/detect.py).
+- Overlay di controllo: [`measure/overlay.py`](../../src/printlab/measure/overlay.py).
 - Benchmark: [`docs/research/scripts/r03_aruco_benchmark.py`](../research/scripts/r03_aruco_benchmark.py).
 
 ## Riferimenti
