@@ -1,5 +1,52 @@
 {
   "$defs": {
+    "FileSpec": {
+      "additionalProperties": false,
+      "description": "How the TIFF was written.",
+      "properties": {
+        "bits": {
+          "default": 16,
+          "enum": [
+            8,
+            16
+          ],
+          "title": "Bits",
+          "type": "integer"
+        },
+        "dither": {
+          "default": "none",
+          "enum": [
+            "none",
+            "ordered-8x8"
+          ],
+          "title": "Dither",
+          "type": "string"
+        },
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Filename"
+        },
+        "mode": {
+          "default": "gray",
+          "enum": [
+            "gray",
+            "rgb"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "title": "FileSpec",
+      "type": "object"
+    },
     "Marker": {
       "additionalProperties": false,
       "properties": {
@@ -85,6 +132,7 @@
             "wedge",
             "ref_dmax",
             "ref_ink",
+            "uniformity",
             "blank_film",
             "photo",
             "control_strip"
@@ -106,8 +154,27 @@
           "default": null,
           "title": "P"
         },
+        "p_written": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P Written"
+        },
         "rect": {
           "$ref": "#/$defs/Rect"
+        },
+        "tonal": {
+          "default": true,
+          "title": "Tonal",
+          "type": "boolean"
         },
         "wedge": {
           "anyOf": [
@@ -170,6 +237,27 @@
   },
   "additionalProperties": false,
   "properties": {
+    "created": {
+      "format": "date",
+      "title": "Created",
+      "type": "string"
+    },
+    "design_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Design Sha256"
+    },
+    "file": {
+      "$ref": "#/$defs/FileSpec"
+    },
     "marker_dictionary": {
       "anyOf": [
         {
@@ -204,6 +292,18 @@
       "title": "Patches",
       "type": "array"
     },
+    "profile_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Profile Id"
+    },
     "schema": {
       "const": "printlab.layout/1",
       "default": "printlab.layout/1",
@@ -228,6 +328,10 @@
       "default": null,
       "title": "Tiff Sha256"
     },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    },
     "values_8bit_exact": {
       "default": true,
       "title": "Values 8Bit Exact",
@@ -236,6 +340,8 @@
   },
   "required": [
     "sheet_id",
+    "created",
+    "tool_version",
     "page"
   ],
   "title": "SheetLayout",

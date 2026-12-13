@@ -80,3 +80,33 @@ def test_uint16_extremes_and_errors() -> None:
         to_uint16([1.0001])
     with pytest.raises(TypeError):
         from_uint16(np.zeros(3, dtype=np.uint8))  # type: ignore[arg-type]
+
+
+# --- ordered dithering (8-bit files)
+
+
+def test_dither_keeps_exact_codes_exact() -> None:
+    from printlab.core.units import to_uint8_ordered_dither
+
+    k = np.arange(256)
+    img = np.repeat((k / 255)[None, :], 16, axis=0)
+    out = to_uint8_ordered_dither(img)
+    assert np.array_equal(out, np.repeat(k[None, :], 16, axis=0).astype(np.uint8))
+
+
+def test_dither_preserves_mean_of_intermediate_values() -> None:
+    from printlab.core.units import to_uint8_ordered_dither
+
+    v = (100 + 0.3) / 255
+    out = to_uint8_ordered_dither(np.full((64, 64), v))
+    assert set(np.unique(out).tolist()) == {100, 101}
+    assert out.mean() == pytest.approx(100.3, abs=0.02)
+
+
+def test_dither_rejects_bad_input() -> None:
+    from printlab.core.units import to_uint8_ordered_dither
+
+    with pytest.raises(ValueError, match="2-D"):
+        to_uint8_ordered_dither(np.zeros(4))
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
+        to_uint8_ordered_dither(np.full((2, 2), 1.5))

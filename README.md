@@ -2,7 +2,7 @@
 
 Strumento locale per calibrare negativi digitali per stampe a contatto (cianotipia, poi platino-palladio) e preparare negativi pronti da far stampare a un laboratorio fine art.
 
-> Stato: in sviluppo (M1: nucleo matematico e modelli dati). Il README completo arriva con la v1.0 (M9).
+> Stato: in sviluppo (M2: foglio di calibrazione e schede per il laboratorio). Il README completo arriva con la v1.0 (M9).
 
 ## Installazione (WSL)
 
@@ -15,6 +15,7 @@ uv run pytest -q
 ## Documentazione
 
 - [`docs/PLAN.md`](docs/PLAN.md) — obiettivi, architettura, milestone
+- [`docs/teoria/`](docs/teoria/README.md) — la teoria dietro il progetto: catena tonale, misura, regressione monotona, marker, file, uniformità
 - [`docs/MATH.md`](docs/MATH.md) — formule e convenzioni (vincolanti)
 - [`docs/conventions.md`](docs/conventions.md) — sintesi operativa delle convenzioni
 - [`docs/lab-workflow.md`](docs/lab-workflow.md) — flusso con il laboratorio

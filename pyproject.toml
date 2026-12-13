@@ -12,6 +12,10 @@ dependencies = [
     "scipy>=1.13",
     "pydantic>=2.11",
     "typer>=0.12",
+    "opencv-python-headless>=4.8",
+    "tifffile>=2024.5",
+    "pillow>=10.4",
+    "fpdf2>=2.8",
 ]
 
 [project.scripts]

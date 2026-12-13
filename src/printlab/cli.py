@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 
 from printlab.config import experiments_root
+from printlab.experiment import ExperimentError, generate_labcard, generate_sheet
 from printlab.model.common import Process
 from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
 from printlab.version import __version__
@@ -120,3 +121,106 @@ def schema(
 
     for path in export_schemas(out):
         typer.echo(f"Scritto {path}")
+
+
+class BitsChoice(StrEnum):
+    b16 = "16"
+    b8 = "8"
+
+
+class ModeChoice(StrEnum):
+    gray = "gray"
+    rgb = "rgb"
+
+
+class CardChoice(StrEnum):
+    print = "print"
+    scan = "scan"
+
+
+def _experiment(experiment_id: str, root: Path | None) -> Path:
+    folder = experiments_root(root) / experiment_id
+    if not folder.is_dir():
+        typer.echo(f"Esperimento non trovato: {folder}. Crealo con 'printlab init'.", err=True)
+        raise typer.Exit(code=1)
+    return folder
+
+
+RootOption = Annotated[
+    Path | None, typer.Option(help="Cartella degli esperimenti (come per 'init').")
+]
+
+
+@app.command()
+def sheet(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    photo: Annotated[
+        Path | None, typer.Option(help="Foto di prova (non corretta) da inserire nel foglio.")
+    ] = None,
+    ppi: Annotated[
+        int | None, typer.Option(help="Risoluzione del file (default: dal manifest, 360).")
+    ] = None,
+    bits: Annotated[
+        BitsChoice | None, typer.Option(help="Bit del file (default: dal manifest, 16).")
+    ] = None,
+    mode: Annotated[
+        ModeChoice | None, typer.Option(help="gray o rgb (default: dal manifest, gray).")
+    ] = None,
+    page: Annotated[str, typer.Option(help="Formato della pagina.")] = "a4",
+    steps: Annotated[int, typer.Option(help="Gradini per scala (11, 21, 31, 51).")] = 21,
+    on: Annotated[
+        datetime | None,
+        typer.Option("--date", formats=["%Y-%m-%d"], help="Data stampata sul foglio (AAAA-MM-GG)."),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rigenera un foglio già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 2a: foglio di calibrazione v0 (TIFF invertito e specchiato, layout, scheda)."""
+    folder = _experiment(experiment_id, root)
+    if photo is not None and not photo.is_file():
+        typer.echo(f"Foto non trovata: {photo}", err=True)
+        raise typer.Exit(code=1)
+    try:
+        out = generate_sheet(
+            folder,
+            photo=photo,
+            ppi=ppi,
+            bits=None if bits is None else int(bits.value),  # type: ignore[arg-type]
+            mode=None if mode is None else mode.value,
+            page=page,
+            steps=steps,
+            day=None if on is None else on.date(),
+            force=force,
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    lay = out.layout_model
+    typer.echo(f"Foglio: {out.tiff}")
+    typer.echo(
+        f"  {lay.page.width_mm:g} × {lay.page.height_mm:g} mm a {lay.page.ppi} ppi, "
+        f"{lay.file.bits} bit {lay.file.mode}, sha256 {lay.tiff_sha256}"
+    )
+    typer.echo(f"Layout: {out.layout}")
+    for card in out.cards:
+        typer.echo(f"Scheda: {card}")
+    typer.echo(
+        "Valori provvisori finché il laboratorio non risponde (R-08): ppi, bit, modo, formato."
+    )
+
+
+@app.command()
+def labcard(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    kind: Annotated[CardChoice, typer.Option(help="print (passo 2b) o scan (passi 5, 9a).")],
+    root: RootOption = None,
+) -> None:
+    """Scheda per il laboratorio, in Markdown e PDF."""
+    folder = _experiment(experiment_id, root)
+    try:
+        paths = generate_labcard(folder, kind.value)
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    for path in paths:
+        typer.echo(f"Scheda: {path}")
