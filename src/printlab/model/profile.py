@@ -48,9 +48,12 @@ class Wedge(PrintlabModel):
 
 
 class DataPoint(PrintlabModel):
-    """One wedge step: raw median ``m``, robust std ``s``, normalized ``y``, weight ``w``."""
+    """One reading of one wedge step: raw median ``m`` in ``[0, 1]`` scanner units, robust std
+    ``s``, normalized ``y``, weight ``w`` (MATH §3.2). With a dual wedge each step has two
+    readings, ``wedge = "A"`` and ``wedge = "B"``, always stored separately (MATH §2.4)."""
 
     i: int = Field(ge=0)
+    wedge: Literal["A", "B"] | None = None
     p: float = Field(ge=0, le=1)
     m: float
     s: float = Field(ge=0)
@@ -151,6 +154,30 @@ class Profile(PrintlabModel):
         if v.tzinfo is None:
             raise ValueError("created must include a time zone")
         return v
+
+    @model_validator(mode="after")
+    def _readings_match_wedge(self) -> Self:
+        expected = {(i, w) for i in range(self.wedge.n) for w in self._wedge_labels()}
+        got = [(d.i, d.wedge) for d in self.data]
+        if len(got) != len(set(got)) or set(got) != expected:
+            kind = "one A and one B reading" if self.wedge.dual else "one reading (wedge=None)"
+            raise ValueError(f"data must hold exactly {kind} per wedge step")
+        for d in self.data:
+            if d.p != self.wedge.p_codes[d.i]:
+                raise ValueError(f"data point {d.i}{d.wedge or ''}: p differs from wedge.p_codes")
+        return self
+
+    def _wedge_labels(self) -> tuple[Literal["A", "B"] | None, ...]:
+        return ("A", "B") if self.wedge.dual else (None,)
+
+    def fit_arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """All readings as ``(p, y, w)``, A and B kept apart: the fit merges them (MATH §5.2)."""
+        rows = sorted(self.data, key=lambda d: (d.i, d.wedge or ""))
+        return (
+            np.array([d.p for d in rows], dtype=np.float64),
+            np.array([d.y for d in rows], dtype=np.float64),
+            np.array([d.w for d in rows], dtype=np.float64),
+        )
 
     @model_validator(mode="after")
     def _consistency(self) -> Self:

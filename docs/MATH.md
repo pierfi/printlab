@@ -12,7 +12,7 @@
 |---|---|---|
 | `p` | valore tonale del **positivo** (immagine come deve apparire in stampa) | `[0, 1]`, **0 = nero / blu pieno**, **1 = bianco carta** |
 | `p'` | valore del positivo **dopo** la curva di correzione | `[0, 1]` |
-| `n` | valore del **negativo** scritto nel file per la pellicola | `n = 1 − p'` (0 = pellicola trasparente, 1 = inchiostro massimo) |
+| `n` | valore del **negativo** scritto nel file per la pellicola (scala di grigi: 0 = nero) | `n = 1 − p'` (0 = nero nel file = inchiostro massimo, 1 = bianco nel file = pellicola trasparente) |
 | `m` | misura grezza di una patch dalla scansione (es. canale rosso) | unità dello scanner |
 | `y` | tono misurato **normalizzato** | `[0, 1]`, **0 = Dmax** (blu più scuro ottenibile), **1 = bianco carta** |
 | `f` | risposta della catena: `y = f(p')` | monotona non decrescente |
@@ -77,10 +77,12 @@ Il foglio contiene **due copie** della scala in direzioni opposte (A: da sinistr
 Per ogni gradino `i` si hanno due letture in posizioni spaziali diverse:
 
 ```
-y_i = (y_i^A + y_i^B) / 2                  # stima del tono, media su due posizioni
+y_i = (w_i^A y_i^A + w_i^B y_i^B) / (w_i^A + w_i^B)    # stima del tono, media pesata (pesi §3.2)
 u_i = y_i^A − y_i^B                         # segnale di disuniformità
 U   = pendenza della regressione di u_i su x_i^A − x_i^B   (x = posizione orizzontale, mm)
 ```
+
+Le due letture si salvano **sempre separate** nelle misure e nel profilo (`data` contiene una voce per gradino e per scala): `u_i` e `U` servono alla diagnosi `NONUNIFORM_EXPOSURE` (M4). L'unione A/B avviene solo come ingresso del fit (§5.2), con i pesi della §3.2.
 
 Se `|U| · larghezza_scala` supera una soglia (default 0,03 in unità `y`), il report segnala "esposizione disuniforme" (Notion, risoluzione problemi). La media A/B compensa al primo ordine un gradiente lineare.
 
@@ -106,6 +108,8 @@ s_i   = 1.4826 · MAD(ROI_i)                 # deviazione standard robusta
 n_i   = numero di pixel nella ROI
 w_i   = n_i / max(s_i², s_floor²)           # peso per il fit (s_floor evita pesi infiniti)
 ```
+
+`m` è espresso in `[0, 1]` (codice dello scanner diviso per il massimo, es. 65535). Default `s_floor = 1 / (255 · √12) ≈ 0,00113`: la deviazione standard dell'errore di quantizzazione di una scansione a 8 bit, cioè il rumore minimo credibile di una lettura. Provvisorio, da rivedere con le scansioni reali (R4).
 
 Patch con `s_i` anomala (> 3 volte la mediana delle `s`) → segnalata come "contaminata" (polvere, graffio, macchia), mantenuta ma con peso ridotto; l'utente può escluderla solo indicando una causa (stesso principio di CyanoLUT).
 
@@ -310,7 +314,7 @@ L'anteprima mostra **come uscirà la stampa con quella catena**, colore della ca
 
 ### 12.1 Negativi colorati (metodo a tinta, ispirato a PDN)
 
-Il negativo non è grigio ma una tinta `κ` (RGB) scalata: `RGB_file = 1 − (1 − κ) · n` (con `n` in [0,1]). Una griglia di tinte stampata e esposta al tempo base individua la tinta che porta `REF_INK` esattamente al bianco carta con il minimo di inchiostro. Il brevetto US7085490 risulta scaduto (2024): idea utilizzabile, da riscrivere senza copiare materiali di terzi (R10).
+Il negativo non è grigio ma una tinta `κ` (RGB) scalata: `RGB_file = 1 − (1 − κ) · (1 − n)` (con `n` in [0,1] come in §1: `n = 0` inchiostro massimo → tinta `κ`; `n = 1` → bianco). Una griglia di tinte stampata e esposta al tempo base individua la tinta che porta `REF_INK` esattamente al bianco carta con il minimo di inchiostro. Il brevetto US7085490 risulta scaduto (2024): idea utilizzabile, da riscrivere senza copiare materiali di terzi (R10).
 
 ### 12.2 Linearizzazione di curve QuadToneRIP (`.quad`)
 

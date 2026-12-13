@@ -180,7 +180,7 @@
     },
     "DataPoint": {
       "additionalProperties": false,
-      "description": "One wedge step: raw median ``m``, robust std ``s``, normalized ``y``, weight ``w``.",
+      "description": "One reading of one wedge step: raw median ``m`` in ``[0, 1]`` scanner units, robust std\n``s``, normalized ``y``, weight ``w`` (MATH §3.2). With a dual wedge each step has two\nreadings, ``wedge = \"A\"`` and ``wedge = \"B\"``, always stored separately (MATH §2.4).",
       "properties": {
         "flags": {
           "items": {
@@ -213,6 +213,22 @@
           "exclusiveMinimum": 0,
           "title": "W",
           "type": "number"
+        },
+        "wedge": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wedge"
         },
         "y": {
           "maximum": 1,

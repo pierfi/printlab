@@ -1,6 +1,7 @@
 """Data models: JSON round trip, validation, schemas in docs/schema/ up to date."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from printlab.core.target import TargetKind
-from printlab.core.tonal import Lut
+from printlab.core.tonal import Lut, fit_response
 from printlab.core.units import wedge_codes
 from printlab.model.common import Chain, Process
 from printlab.model.experiment import ExperimentManifest, FileRecord
@@ -41,8 +42,17 @@ def make_profile(**overrides: object) -> Profile:
         "measurement": Measurement(space="red", scan_dpi=600, scan_bits=16),
         "wedge": Wedge(n=21, p_codes=p.tolist()),
         "data": [
-            DataPoint(i=i, p=float(v), m=0.1 + 0.8 * float(v), s=0.004, y=float(v), w=1.0)
+            DataPoint(
+                i=i,
+                wedge=ab,
+                p=float(v),
+                m=0.1 + 0.8 * float(v) + dy,
+                s=0.004,
+                y=float(v) + dy,
+                w=w,
+            )
             for i, v in enumerate(p)
+            for ab, dy, w in (("A", 0.0, 1.0), ("B", 0.0, 3.0))
         ],
         "references": References(m_dmax=0.1, m_paper=0.9, m_ink=0.89),
         "fit": Fit(sigma=0.006),
@@ -177,3 +187,45 @@ def test_exported_schemas_are_up_to_date(name: str, repo_root: Path) -> None:
     assert path.read_text(encoding="utf-8") == render_schema(SCHEMAS[name]), (
         f"{path} non è aggiornato: esegui 'uv run printlab schema'"
     )
+
+
+def test_dual_wedge_readings_stay_separate_and_merge_only_in_fit() -> None:
+    prof = make_profile()
+    assert len(prof.data) == 42  # 21 steps x (A, B)
+    raw = json.loads(prof.to_json())
+    assert {d["wedge"] for d in raw["data"]} == {"A", "B"}
+    p, y, w = prof.fit_arrays()
+    assert p.size == 42
+    # make B lighter than A on step 10 and check the weighted merge (w_A = 1, w_B = 3)
+    y[21], y[20] = 0.5, 0.4  # rows sorted (i, wedge): index 20 = 10A, 21 = 10B
+    f = fit_response(p, y, w)
+    assert f.p_nodes.size == 21
+    assert f.y_hat[10] == pytest.approx((1 * 0.4 + 3 * 0.5) / 4)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda d: d.pop(),  # missing B reading of the last step
+        lambda d: d.append(dict(d[0])),  # duplicate reading
+        lambda d: d[0].update(wedge=None),  # unlabeled reading in a dual wedge
+        lambda d: d[2].update(p=0.5),  # p not matching wedge.p_codes
+    ],
+)
+def test_profile_rejects_inconsistent_readings(mutate: Callable[[list[dict]], object]) -> None:
+    raw = json.loads(make_profile().to_json())
+    mutate(raw["data"])
+    with pytest.raises(ValidationError):
+        Profile.model_validate(raw)
+
+
+def test_single_wedge_profile() -> None:
+    p = wedge_codes(11)
+    prof = make_profile(
+        wedge=Wedge(n=11, p_codes=p.tolist(), dual=False),
+        data=[
+            DataPoint(i=i, p=float(v), m=float(v), s=0.004, y=float(v), w=1.0)
+            for i, v in enumerate(p)
+        ],
+    )
+    assert prof.fit_arrays()[0].size == 11

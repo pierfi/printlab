@@ -70,6 +70,23 @@ def normalize(
     return Normalized(y=np.clip(y, 0.0, 1.0), suspicious=suspicious)
 
 
+# --------------------------------------------------------------------------- weights (§3.2)
+
+S_FLOOR = 1.0 / (255.0 * np.sqrt(12.0))
+"""Default noise floor of a reading, in ``m`` units ``[0, 1]``: std of 8-bit quantization error."""
+
+
+def patch_weight(n_pixels: ArrayLike, s: ArrayLike, s_floor: float = S_FLOOR) -> FloatArray:
+    """Fit weight of a patch reading: ``w = n / max(s², s_floor²)`` (MATH §3.2)."""
+    n = np.asarray(n_pixels, dtype=np.float64)
+    sd = np.asarray(s, dtype=np.float64)
+    if s_floor <= 0:
+        raise ValueError("s_floor must be positive")
+    if np.any(n <= 0) or np.any(sd < 0) or not (np.all(np.isfinite(n)) and np.all(np.isfinite(sd))):
+        raise ValueError("n_pixels must be positive and s non-negative, both finite")
+    return n / np.maximum(sd**2, s_floor**2)
+
+
 # --------------------------------------------------------------------------- PAVA (§5.1)
 
 

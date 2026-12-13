@@ -6,12 +6,14 @@ import pytest
 from printlab.core.target import LINEAR, TargetSpec
 from printlab.core.tonal import (
     LUT_SIZE,
+    S_FLOOR,
     Lut,
     compose_corrections,
     fit_response,
     invert,
     merge_duplicates,
     normalize,
+    patch_weight,
     pava,
 )
 from printlab.core.units import wedge_codes
@@ -178,3 +180,20 @@ def test_compose_algebra_on_known_chain() -> None:
 def test_compose_requires_same_size() -> None:
     with pytest.raises(ValueError, match="same size"):
         compose_corrections(previous=Lut.identity(16), new=Lut.identity(32))
+
+
+# --- weights (MATH §3.2)
+
+
+def test_patch_weight_formula_and_floor() -> None:
+    w = patch_weight([1000, 1000, 400], [0.01, 0.0, 0.01])
+    assert w[0] == pytest.approx(1000 / 0.01**2)
+    assert w[1] == pytest.approx(1000 / S_FLOOR**2)  # s = 0 -> floor, no infinite weight
+    assert w[2] == pytest.approx(400 / 0.01**2)
+    assert pytest.approx(0.00113, abs=1e-5) == S_FLOOR
+
+
+@pytest.mark.parametrize(("n", "s"), [([0], [0.01]), ([10], [-0.1]), ([10], [np.nan])])
+def test_patch_weight_rejects_bad_input(n: list[float], s: list[float]) -> None:
+    with pytest.raises(ValueError, match="must be"):
+        patch_weight(n, s)

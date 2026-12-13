@@ -17,8 +17,8 @@ Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 
 
 ## Ipotesi non verificate
 
-- **CyanoLUT linearizza verso il canale rosso** (così dice PLAN §3). Una ricerca web del 13/12/2026 **non ha trovato** il repository `github.com/alareta/CyanoLUT` né l'articolo citato: va verificato in R1 (M4) con il link esatto. Nessuna decisione di M1 dipende da questo.
-- PDN (Nelson) e Reeder & Anderson: non verificato da fonti primarie (i libri non sono consultabili da qui). Si ritiene che lavorino in densità o `L*`; da confermare se Piero ha i libri.
+- **CyanoLUT linearizza verso il canale rosso** (così dice PLAN §3). La ricerca web del 13/12/2026 non lo trovava; Piero ha confermato che esiste: [repository](https://github.com/alareta/CyanoLUT) (MIT, `index.html`), [articolo](https://www.alternativephotography.com/calibrating-negatives-cyanotype/), [versione online](https://cyanolut.vercel.app/). Lo studio del codice è in R1 (M4).
+- PDN (Nelson) e Reeder & Anderson: non verificato da fonti primarie. Piero non ha i libri: per decisione di Piero (13/12/2026) R6 non resta bloccata su questo, si decide con la prima scansione reale.
 - Differenza visiva attesa: una scansione senza gestione colore è codificata in gamma (≈ sRGB, ipotesi R4). Il valore codificato è già una scala quasi percettiva, per cui "lineare nel rosso codificato" dovrebbe stare **vicino** a "lineare in `L*` del canale rosso", con differenze maggiori nelle ombre. Rispetto a `L*` del colore reale (blu di Prussia) la differenza non è stimabile senza scansioni reali.
 
 ## Decisione e motivazione (provvisoria, M1)
@@ -45,5 +45,4 @@ Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 
 
 ## Da chiedere a Piero / al laboratorio
 
-- Hai a disposizione i libri di Nelson, Reeder & Anderson, Mrhar o Burkholder? Servirebbe sapere quale obiettivo raccomandano (densità o `L*`).
-- Hai il link esatto di CyanoLUT? La ricerca non lo trova all'indirizzo indicato nel piano.
+Risposte di Piero (13/12/2026): CyanoLUT esiste (link sopra); i libri non sono disponibili; si tiene il default "lineare nel rosso" e si decide in M4 con la prima scansione reale. Niente di aperto per la prima parte.
