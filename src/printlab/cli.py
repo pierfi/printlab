@@ -334,3 +334,29 @@ def measure(
     typer.echo(f"Overlay da controllare: {out.overlay}")
     for w_ in m.warnings:
         typer.echo(f"Attenzione: {w_}")
+
+
+@app.command("sample-photo")
+def sample_photo_cmd(
+    out: Annotated[Path, typer.Argument(help="File TIFF da scrivere (RGB, 16 bit).")],
+    width: Annotated[int, typer.Option(help="Larghezza in pixel.")] = 1600,
+    height: Annotated[int, typer.Option(help="Altezza in pixel.")] = 2000,
+    ppi: Annotated[int, typer.Option(help="Risoluzione dichiarata nel file.")] = 300,
+    force: Annotated[bool, typer.Option(help="Sovrascrive un file esistente.")] = False,
+) -> None:
+    """Foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso): per prove,
+    demo e documentazione, al posto di una foto reale."""
+    from printlab.core.units import to_uint16
+    from printlab.io.images import write_tiff
+    from printlab.sim.photo import sample_photo
+
+    if out.exists() and not force:
+        typer.echo(f"{out} esiste già: usa --force per sovrascriverlo.", err=True)
+        raise typer.Exit(code=1)
+    try:
+        img = sample_photo(width, height)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    write_tiff(out, to_uint16(img), ppi, software=f"Print Lab {__version__}")
+    typer.echo(f"Scritto {out}: {width} × {height} px, RGB 16 bit, {ppi} ppi")
