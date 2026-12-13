@@ -1,0 +1,377 @@
+{
+  "$defs": {
+    "Chain": {
+      "additionalProperties": false,
+      "description": "The fixed chain of step 1 (Notion 06). ``None`` means \"not filled in yet\".",
+      "properties": {
+        "chemistry": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chemistry"
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coating"
+        },
+        "driver_settings": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Driver Settings"
+        },
+        "dry_hours": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dry Hours"
+        },
+        "exposure_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exposure S"
+        },
+        "file_format": {
+          "$ref": "#/$defs/FileFormat"
+        },
+        "film": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Film"
+        },
+        "lab": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "Bottega Fine Art",
+          "title": "Lab"
+        },
+        "paper": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paper"
+        },
+        "printer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Printer"
+        },
+        "uv_distance_cm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uv Distance Cm"
+        },
+        "uv_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uv Source"
+        },
+        "wash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wash"
+        }
+      },
+      "title": "Chain",
+      "type": "object"
+    },
+    "FileFormat": {
+      "additionalProperties": false,
+      "description": "Format of the files delivered to the lab (defaults: PLAN §11, D1–D2).",
+      "properties": {
+        "bits": {
+          "default": 16,
+          "enum": [
+            8,
+            16
+          ],
+          "title": "Bits",
+          "type": "integer"
+        },
+        "mode": {
+          "default": "gray",
+          "enum": [
+            "gray",
+            "rgb"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "ppi": {
+          "default": 360,
+          "exclusiveMinimum": 0,
+          "maximum": 2880,
+          "title": "Ppi",
+          "type": "integer"
+        }
+      },
+      "title": "FileFormat",
+      "type": "object"
+    },
+    "FileRecord": {
+      "additionalProperties": false,
+      "description": "A file of the experiment. Inputs (scans, photos) are immutable: the hash proves it.",
+      "properties": {
+        "added": {
+          "format": "date-time",
+          "title": "Added",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "role",
+        "added"
+      ],
+      "title": "FileRecord",
+      "type": "object"
+    },
+    "Process": {
+      "enum": [
+        "cyanotype-classic",
+        "pt-pd"
+      ],
+      "title": "Process",
+      "type": "string"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "enum": [
+            "piero",
+            "tool",
+            "lab"
+          ],
+          "title": "Actor",
+          "type": "string"
+        },
+        "done_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Done On"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        },
+        "number": {
+          "pattern": "^[0-9]{1,2}[a-z]?$",
+          "title": "Number",
+          "type": "string"
+        },
+        "status": {
+          "default": "todo",
+          "enum": [
+            "todo",
+            "done",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title_it": {
+          "title": "Title It",
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "actor",
+        "title_it"
+      ],
+      "title": "Step",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "basetime_s": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Basetime S"
+    },
+    "chain": {
+      "$ref": "#/$defs/Chain"
+    },
+    "created": {
+      "format": "date-time",
+      "title": "Created",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/FileRecord"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "process": {
+      "$ref": "#/$defs/Process"
+    },
+    "schema": {
+      "const": "printlab.experiment/1",
+      "default": "printlab.experiment/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "created",
+    "tool_version",
+    "process"
+  ],
+  "title": "ExperimentManifest",
+  "type": "object"
+}

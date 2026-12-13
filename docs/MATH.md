@@ -12,7 +12,7 @@
 |---|---|---|
 | `p` | valore tonale del **positivo** (immagine come deve apparire in stampa) | `[0, 1]`, **0 = nero / blu pieno**, **1 = bianco carta** |
 | `p'` | valore del positivo **dopo** la curva di correzione | `[0, 1]` |
-| `n` | valore del **negativo** scritto nel file per la pellicola | `n = 1 − p'` (0 = pellicola trasparente, 1 = inchiostro massimo) |
+| `n` | valore del **negativo** scritto nel file per la pellicola (scala di grigi: 0 = nero) | `n = 1 − p'` (0 = nero nel file = inchiostro massimo, 1 = bianco nel file = pellicola trasparente) |
 | `m` | misura grezza di una patch dalla scansione (es. canale rosso) | unità dello scanner |
 | `y` | tono misurato **normalizzato** | `[0, 1]`, **0 = Dmax** (blu più scuro ottenibile), **1 = bianco carta** |
 | `f` | risposta della catena: `y = f(p')` | monotona non decrescente |
@@ -24,7 +24,7 @@ Regole fisse:
 1. **La curva si applica sempre al positivo, prima dell'inversione.** Pipeline: `p → p' = c(p) → n = 1 − p' → specchiatura → file`.
 2. **La specchiatura avviene una sola volta, nel tool.** Il laboratorio non specchia.
 3. Tutto il calcolo interno è in `float64`; le immagini in memoria sono `float32` in `[0,1]`; i file sono **16 bit** salvo richiesta esplicita.
-4. Le misure fisiche sono in **millimetri**; la risoluzione di uscita in **ppi** (pixel per pollice). `px = round(mm / 25.4 × ppi)`.
+4. Le misure fisiche sono in **millimetri**; la risoluzione di uscita in **ppi** (pixel per pollice). `px = round(mm / 25.4 × ppi)`, con arrotondamento metà in su (§2.1).
 5. Ogni profilo dichiara esplicitamente: spazio di misura, canale, obiettivo `g`, convenzione di applicazione (`applied_to: positive_before_inversion`), `mirrored: true`.
 
 Con queste convenzioni `f`, `g` e `c` sono tutte **crescenti**: più chiaro nel positivo ⇒ più chiaro in stampa. Questo evita la classica confusione "curva per il positivo o per il negativo".
@@ -49,6 +49,8 @@ p_i ← round(255 · p_i) / 255
 
 Il tool salva nel layout i valori **effettivamente scritti** (non quelli teorici) e li usa nel fit.
 Con N = 21 la differenza massima è < 0,2 % del range: piccola, ma registrata.
+
+Qui e in tutto il tool `round` è l'arrotondamento **metà in su** (`⌊x + 0,5⌋`), non quello bancario di Python/NumPy (R-05). Conta solo nei pareggi esatti: con N = 31 si ha `255 · p_i = 8,5 · i`, e i gradini dispari salgono di mezzo codice (differenza massima 0,5/255).
 
 ### 2.2 Il foglio è progettato come positivo
 
@@ -75,10 +77,12 @@ Il foglio contiene **due copie** della scala in direzioni opposte (A: da sinistr
 Per ogni gradino `i` si hanno due letture in posizioni spaziali diverse:
 
 ```
-y_i = (y_i^A + y_i^B) / 2                  # stima del tono, media su due posizioni
+y_i = (w_i^A y_i^A + w_i^B y_i^B) / (w_i^A + w_i^B)    # stima del tono, media pesata (pesi §3.2)
 u_i = y_i^A − y_i^B                         # segnale di disuniformità
 U   = pendenza della regressione di u_i su x_i^A − x_i^B   (x = posizione orizzontale, mm)
 ```
+
+Le due letture si salvano **sempre separate** nelle misure e nel profilo (`data` contiene una voce per gradino e per scala): `u_i` e `U` servono alla diagnosi `NONUNIFORM_EXPOSURE` (M4). L'unione A/B avviene solo come ingresso del fit (§5.2), con i pesi della §3.2.
 
 Se `|U| · larghezza_scala` supera una soglia (default 0,03 in unità `y`), il report segnala "esposizione disuniforme" (Notion, risoluzione problemi). La media A/B compensa al primo ordine un gradiente lineare.
 
@@ -104,6 +108,8 @@ s_i   = 1.4826 · MAD(ROI_i)                 # deviazione standard robusta
 n_i   = numero di pixel nella ROI
 w_i   = n_i / max(s_i², s_floor²)           # peso per il fit (s_floor evita pesi infiniti)
 ```
+
+`m` è espresso in `[0, 1]` (codice dello scanner diviso per il massimo, es. 65535). Default `s_floor = 1 / (255 · √12) ≈ 0,00113`: la deviazione standard dell'errore di quantizzazione di una scansione a 8 bit, cioè il rumore minimo credibile di una lettura. Provvisorio, da rivedere con le scansioni reali (R4).
 
 Patch con `s_i` anomala (> 3 volte la mediana delle `s`) → segnalata come "contaminata" (polvere, graffio, macchia), mantenuta ma con peso ridotto; l'utente può escluderla solo indicando una causa (stesso principio di CyanoLUT).
 
@@ -155,6 +161,10 @@ Algoritmo Pool Adjacent Violators: si scorrono i punti; quando un blocco viola l
 
 `f(p) = PCHIP(p_i, ŷ_i)` (Fritsch–Carlson, `scipy.interpolate.PchipInterpolator`): continua, monotona dove i dati sono monotoni, senza oscillazioni. I tratti piatti di `ŷ` restano piatti.
 
+Precisazioni (R-05):
+- prima del PAVA le letture con lo stesso `p` (es. scala doppia A/B) si uniscono in un nodo: media pesata, pesi sommati. PCHIP non accetta nodi duplicati;
+- fuori dall'intervallo dei nodi `f` è **costante** (valore del nodo estremo): nessuna estrapolazione polinomiale.
+
 ### 5.3 Plateau
 
 Rumore di misura tipico `σ = mediana(s_i) / (m_paper − m_Dmax)` (in unità `y`, ridotto per la ROI se si usa la media). Un tratto tra due gradini è **non separabile** se
@@ -202,7 +212,7 @@ Nota: un obiettivo "lineare" in `red` non è percettivamente uniforme. Per scegl
 ### 7.1 Inversione numerica
 
 1. Campionare `f` su griglia densa `q_k = k/(K−1)`, `K = 4096`.
-2. Rendere la sequenza strettamente crescente: `F_k = max_{j≤k}(f(q_j)) + k·ε`, `ε = 10⁻⁹`.
+2. Rendere la sequenza strettamente crescente: `F_k = max_{j≤k}(f(q_j)) + k·ε`, `ε = 10⁻⁹` (prima il massimo cumulativo, poi `ε`; il prototipo fa il contrario, con lo stesso risultato su dati monotoni).
 3. `c(p) = interp(g(p), F, q)` con `g(p)` tagliato in `[F_0, F_{K−1}]`.
 
 Round-trip verificato nel prototipo: errore massimo `4·10⁻⁶` su una funzione nota.
@@ -304,7 +314,7 @@ L'anteprima mostra **come uscirà la stampa con quella catena**, colore della ca
 
 ### 12.1 Negativi colorati (metodo a tinta, ispirato a PDN)
 
-Il negativo non è grigio ma una tinta `κ` (RGB) scalata: `RGB_file = 1 − (1 − κ) · n` (con `n` in [0,1]). Una griglia di tinte stampata e esposta al tempo base individua la tinta che porta `REF_INK` esattamente al bianco carta con il minimo di inchiostro. Il brevetto US7085490 risulta scaduto (2024): idea utilizzabile, da riscrivere senza copiare materiali di terzi (R10).
+Il negativo non è grigio ma una tinta `κ` (RGB) scalata: `RGB_file = 1 − (1 − κ) · (1 − n)` (con `n` in [0,1] come in §1: `n = 0` inchiostro massimo → tinta `κ`; `n = 1` → bianco). Una griglia di tinte stampata e esposta al tempo base individua la tinta che porta `REF_INK` esattamente al bianco carta con il minimo di inchiostro. Il brevetto US7085490 risulta scaduto (2024): idea utilizzabile, da riscrivere senza copiare materiali di terzi (R10).
 
 ### 12.2 Linearizzazione di curve QuadToneRIP (`.quad`)
 
