@@ -94,6 +94,7 @@ def print_card(manifest: ExperimentManifest, layout: SheetLayout) -> Card:
                     "Si può regolare la densità dell'inchiostro? Il nero più denso blocca "
                     "abbastanza UV a 365 nm?",
                     "Potete salvare un preset dedicato e riusarlo identico nel tempo?",
+                    "Per le stampe successive accettate i file via email?",
                 ],
             ),
         ],
@@ -120,7 +121,7 @@ def scan_card(manifest: ExperimentManifest, layout: SheetLayout) -> Card:
                     "Risoluzione 600 dpi, scala 100 %.",
                     "Tutte le correzioni automatiche disattivate: esposizione e livelli "
                     "automatici, nitidezza, rimozione di polvere e graffi (ICE), ripristino "
-                    "o correzione del colore, riduzione della grana.",
+                    "o correzione del colore, riduzione della grana, descreening.",
                     "Nessuna conversione di profilo colore.",
                     "File TIFF non compresso (oppure LZW).",
                     "Inquadrare tutto il foglio con un margine di carta non esposta intorno: "
