@@ -18,6 +18,24 @@ def s_curve_with_blue_plateau(p: ArrayLike) -> FloatArray:
     return np.asarray(np.clip(y * 1.08 - 0.08, 0, 1), dtype=np.float64)
 
 
+def smooth_s_curve(p: ArrayLike) -> FloatArray:
+    """A non-linear response without plateaus: every step stays separable."""
+    x = np.asarray(p, dtype=np.float64)
+    return np.asarray(0.5 * (1 + np.tanh(2.2 * (x - 0.5)) / np.tanh(1.1)), dtype=np.float64)
+
+
+def white_plateau(p: ArrayLike) -> FloatArray:
+    """Too much ink: the densest quarter of the film all prints as paper white."""
+    return np.asarray(np.clip(smooth_s_curve(p) * 1.3, 0, 1), dtype=np.float64)
+
+
+def mid_plateau(p: ArrayLike) -> FloatArray:
+    """An anomaly: four midtone steps print the same (bad film or coating)."""
+    x = np.asarray(p, dtype=np.float64)
+    squeezed = np.where(x < 0.42, x, np.where(x <= 0.6, 0.42, x - 0.18)) / 0.82
+    return smooth_s_curve(squeezed)
+
+
 def measure_wedge(
     p_codes: ArrayLike,
     rng: np.random.Generator,

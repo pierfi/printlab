@@ -142,7 +142,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 **Perché.** "Lineare" non significa niente finché non si dice *in quale spazio*. La scelta cambia l'aspetto delle stampe.
 
 **Domande.**
-1. Che obiettivo usano i sistemi noti? QuadToneProfiler linearizza verso `L*` (da verificare nella documentazione pubblica); CyanoLUT verso il canale rosso; PDN e il libro di Reeder & Anderson verso densità o `L*`?
+1. Che obiettivo usano i sistemi noti? QuadToneProfiler linearizza verso `L*` (da verificare nella documentazione pubblica); CyanoLUT verso il canale rosso (falso: verso la densità, vedi R-01); PDN e il libro di Reeder & Anderson verso densità o `L*`?
 2. Quale default è più sensato per la cianotipia: lineare in rosso normalizzato o lineare in `L*`? Differenza visiva attesa sui mezzitoni.
 3. Soglie ragionevoli per `MAE`, `E_max`, numero di gradini separabili, alla luce del rumore misurato.
 4. Serve un parametro di "contrasto obiettivo" (gamma) per gusto personale, separato dalla calibrazione?

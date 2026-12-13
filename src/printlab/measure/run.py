@@ -4,6 +4,7 @@ No file I/O here: ``printlab.experiment`` reads the scan and writes the results.
 """
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Final, Literal
 
 import numpy as np
@@ -24,10 +25,17 @@ from printlab.measure.sample import (
     contaminated,
     sample_patch,
 )
-from printlab.measure.spaces import full_scale, measurement_channel
+from printlab.measure.spaces import full_scale, linearization, measurement_channel
 from printlab.model.common import MeasurementSpace
 from printlab.model.layout import Patch, SheetLayout
-from printlab.model.measurement import Reading, ReadingFlag, ReadingKind
+from printlab.model.measurement import (
+    Detection,
+    Reading,
+    ReadingFlag,
+    ReadingKind,
+    ScanInfo,
+    SheetMeasurements,
+)
 
 UNIFORMITY_SEGMENTS: Final = 10
 """The UNIFORMITY strip is read as this many equal segments along x (MATH §2.4)."""
@@ -233,3 +241,39 @@ def measure_sheet(
                 "REF_INK."
             )
     return SheetReadings(loc, readings, todo, warnings)
+
+
+def to_measurements(
+    result: SheetReadings,
+    layout: SheetLayout,
+    *,
+    experiment_id: str,
+    space: MeasurementSpace,
+    scan: ScanInfo,
+    created: datetime,
+    tool_version: str,
+    warnings: list[str] | None = None,
+    roi_fraction: float = ROI_FRACTION,
+) -> SheetMeasurements:
+    """The ``measurements.json`` model of one measured sheet."""
+    loc = result.location
+    return SheetMeasurements(
+        experiment_id=experiment_id,
+        sheet_id=layout.sheet_id,
+        created=created,
+        tool_version=tool_version,
+        layout_sha256=layout.design_sha256 or "0" * 64,
+        space=space,
+        linearization=linearization(space),
+        roi_fraction=roi_fraction,
+        scan=scan,
+        detection=Detection(
+            method=loc.method,
+            flipped=loc.flipped,
+            reprojection_mm=loc.reprojection_mm,
+            scale_ratio=loc.scale_ratio,
+            homography=loc.homography.tolist(),
+        ),
+        readings=result.readings,
+        warnings=(warnings or []) + result.warnings,
+    )

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ experiment_id }} · curva {{ profile.id }}</title>
+<style>
+  :root {
+    --surface: #ffffff; --surface-2: #f6f6f4; --text: #191919; --text-2: #666666;
+    --rule: #e4e4e4; --warning: #b25e00; --error: #c62828; --info: #2f6fb5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 40px 0 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 1rem; margin: 16px 0 4px; }
+  p, li { max-width: 72ch; }
+  .sub { color: var(--text-2); margin: 0; }
+  .banner { margin: 20px 0; padding: 12px 16px; border-left: 4px solid var(--warning);
+            background: var(--surface-2); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+           margin: 16px 0; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; }
+  .tile .v { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .k { color: var(--text-2); font-size: .85rem; }
+  .diag { list-style: none; padding: 0; margin: 0; }
+  .diag li { margin: 10px 0; padding: 10px 14px; border-radius: 8px; background: var(--surface-2);
+             max-width: none; }
+  .diag .sev { font-weight: 600; margin-right: 6px; }
+  .diag .warning .sev { color: var(--warning); }
+  .diag .error .sev { color: var(--error); }
+  .diag .info .sev { color: var(--info); }
+  .diag code { font-size: .85rem; color: var(--text-2); }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px; }
+  figure { margin: 0; }
+  figure svg { width: 100%; height: auto; }
+  figcaption { color: var(--text-2); font-size: .9rem; }
+  .strip { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center;
+           margin: 10px 0; }
+  .strip .bar { display: flex; height: 44px; border-radius: 4px; overflow: hidden;
+                outline: 1px solid var(--rule); }
+  .strip .bar span { flex: 1; }
+  .strip .label b { display: block; }
+  .strip .label small { color: var(--text-2); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums;
+          font-size: .88rem; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid var(--rule); text-align: right; }
+  th { color: var(--text-2); font-weight: 600; }
+  td.l, th.l { text-align: left; }
+  .scroll { overflow-x: auto; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0; }
+  dt { color: var(--text-2); }
+  dd { margin: 0; }
+  .todo { color: var(--warning); }
+  footer { margin-top: 48px; color: var(--text-2); font-size: .85rem; }
+  @media print { .charts { grid-template-columns: 1fr 1fr; } h2 { break-after: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Curva di correzione · {{ experiment_id }}</h1>
+<p class="sub">Profilo <b>{{ profile.id }}</b> · {{ profile.process.value }} · spazio di misura
+  <b>{{ meas.space }}</b> · obiettivo <b>{{ profile.target.kind.value }}</b> ·
+  creato il {{ profile.created.strftime("%d/%m/%Y %H:%M") }}</p>
+
+<div class="banner">
+  <b>Profilo in bozza.</b> La curva viene da una sola scala misurata: diventa affidabile solo dopo
+  la stampa di verifica (passi 7–9), quando la scala corretta esce vicina all'obiettivo
+  (errore medio ≤ {{ accept.mae|n(2) }}, massimo ≤ {{ accept.emax|n(2) }}).
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="v">{{ fit.measured.mae|n(3) }}</div>
+    <div class="k">errore medio oggi, senza correzione</div></div>
+  <div class="tile"><div class="v">{{ fit.measured.emax|n(3) }}</div>
+    <div class="k">errore massimo oggi</div></div>
+  <div class="tile"><div class="v">{{ fit.predicted.mae|n(3) }}</div>
+    <div class="k">errore medio previsto con la curva</div></div>
+  <div class="tile"><div class="v">{{ fit.measured.separable }}/{{ fit.measured.intervals }}</div>
+    <div class="k">gradini distinguibili</div></div>
+  <div class="tile"><div class="v">{{ fit.usable_range|n(2) }}</div>
+    <div class="k">gamma utile (1 = dal blu pieno alla carta)</div></div>
+  <div class="tile"><div class="v">{{ fit.levels_8bit }}</div>
+    <div class="k">livelli distinti a 8 bit dopo la curva</div></div>
+</div>
+
+<h2>Diagnosi</h2>
+{% if diagnostics %}
+<ul class="diag">
+{% for d in diagnostics %}
+  <li class="{{ d.severity }}"><span class="sev">{{ severity_icon[d.severity] }}
+    {{ severity_label[d.severity] }}</span> {{ d.message_it }} <code>{{ d.code }}</code></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nessun problema rilevato: la scala è regolare.</p>
+{% endif %}
+{% if meas.warnings %}
+<h3>Avvisi della misura</h3>
+<ul>
+{% for w in meas.warnings %}<li>{{ w }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+
+<h2>Risposta della catena e correzione</h2>
+<p>A sinistra: come la catena trasforma il valore del positivo <i>p</i> nel tono stampato
+  <i>y</i>. I punti sono le due scale A e B, la linea continua è la risposta stimata <i>f</i>
+  (monotona, PAVA + PCHIP), la tratteggiata l'obiettivo <i>g</i>.
+  {% if fit.plateaus %}Le fasce colorate sono i plateau: gradini che la stampa non distingue.{% endif %}
+  A destra: la curva <i>c = f⁻¹ ∘ g</i> che il tool applica al positivo prima di invertirlo.</p>
+<div class="charts">
+  <figure>{{ charts.response }}<figcaption>Risposta misurata f(p) e obiettivo g(p).</figcaption></figure>
+  <figure>{{ charts.correction }}<figcaption>Correzione c(p) applicata al positivo.</figcaption></figure>
+  <figure>{{ charts.result }}<figcaption>Errore rispetto all'obiettivo: la scala misurata e
+    quella prevista con la curva, se la catena resta identica.</figcaption></figure>
+  {% if charts.uniformity %}
+  <figure>{{ charts.uniformity }}<figcaption>Striscia di uniformità: lo stesso valore stampato
+    lungo il foglio. Una pendenza indica una lampada spostata, una gobba la vignettatura.</figcaption></figure>
+  {% endif %}
+</div>
+
+<h2>Strisce simulate</h2>
+<p>Una rampa continua dal blu pieno alla carta, come uscirebbe dalla catena misurata. I colori
+  sono indicativi (un blu di Prussia tipico), servono a vedere la distribuzione dei toni.</p>
+{% for s in strips %}
+<div class="strip">
+  <div class="label"><b>{{ s.label }}</b><small>{{ s.note }}</small></div>
+  <div class="bar" role="img" aria-label="{{ s.label }}">{% for c in s.colors %}<span style="background:{{ c }}"></span>{% endfor %}</div>
+</div>
+{% endfor %}
+
+<h2>Gradini</h2>
+<p><i>m</i> è la lettura grezza nello spazio {{ meas.space }}, <i>y</i> il tono normalizzato
+  (0 = REF_DMAX, 1 = {{ "carta (REF_PAPER)" if fit.refs.paper_source == "ref_paper" else "REF_INK" }}),
+  <i>ŷ</i> la risposta stimata, <i>g</i> l'obiettivo, <i>c</i> il valore che il negativo
+  riceverà. Rumore di una lettura: σ = {{ fit.sigma|n(4) }} (stima {{ fit.sigma_source }}).</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>p</th><th>m A</th><th>m B</th><th>y A</th><th>y B</th><th>y</th>
+    <th>ŷ</th><th>g(p)</th><th>y − g</th><th>c(p)</th><th class="l">note</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr><td>{{ r.i }}</td><td>{{ r.p|n(3) }}</td><td>{{ r.m_a|n(4) }}</td><td>{{ r.m_b|n(4) }}</td>
+    <td>{{ r.y_a|n(3) }}</td><td>{{ r.y_b|n(3) }}</td><td>{{ r.y|n(3) }}</td>
+    <td>{{ r.y_hat|n(3) }}</td><td>{{ r.g|n(3) }}</td><td>{{ r.e|n(3) }}</td>
+    <td>{{ r.c|n(3) }}</td><td class="l">{{ r.flags }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<h3>Riferimenti</h3>
+<dl>
+  <dt>REF_DMAX</dt><dd>{{ fit.refs.m_dmax|n(4) }}</dd>
+  <dt>REF_INK</dt><dd>{{ fit.refs.m_ink|n(4) }}</dd>
+  <dt>REF_PAPER</dt><dd>{{ fit.refs.m_paper|n(4) }}{% if fit.refs.paper_exposed %} (non coperto: non usato){% endif %}</dd>
+  <dt>bianco usato</dt><dd>{{ fit.refs.paper_source|upper }}</dd>
+</dl>
+
+<h2>Catena e misura</h2>
+<p>La curva vale solo per questa catena: se cambia un elemento, si ricalibra.</p>
+<dl>
+{% for label, value in chain_rows %}
+  <dt>{{ label }}</dt><dd{% if value == "da compilare" %} class="todo"{% endif %}>{{ value }}</dd>
+{% endfor %}
+</dl>
+<h3>Scansione</h3>
+<dl>
+  <dt>file</dt><dd>{{ meas.scan.path }}</dd>
+  <dt>risoluzione</dt><dd>{{ "%g"|format(meas.scan.dpi) }} dpi ({{ meas.scan.dpi_source }}), {{ meas.scan.bits }} bit, {{ meas.scan.channels }} canali</dd>
+  <dt>rilevamento</dt><dd>{{ meas.detection.method }}{% if meas.detection.reprojection_mm is not none %}, errore {{ meas.detection.reprojection_mm|n(2) }} mm{% endif %}, scala {{ meas.detection.scale_ratio|n(3) }}{% if meas.detection.flipped %}, stampa specchiata{% endif %}</dd>
+  <dt>misure</dt><dd>{{ measurements_path }}</dd>
+  {% if overlay_path %}<dt>overlay</dt><dd><a href="{{ overlay_path }}">{{ overlay_path }}</a> (controlla che le zone cadano sui gradini)</dd>{% endif %}
+</dl>
+
+<footer>Print Lab {{ profile.tool_version }} · scansione sha256 {{ meas.scan.sha256[:16] }}… ·
+  layout sha256 {{ meas.layout_sha256[:16] }}… · convenzione: curva sul positivo, prima
+  dell'inversione; file specchiati (MATH §1).</footer>
+</main>
+</body>
+</html>

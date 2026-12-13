@@ -19,6 +19,10 @@ def film_positive(codes: NDArray[np.uint16] | NDArray[np.uint8]) -> FloatArray:
     return 1.0 - gray.astype(np.float64) / full
 
 
+ExposureMap = Callable[[FloatArray, FloatArray], FloatArray]
+"""Relative UV dose at print positions ``(x_mm, y_mm)``: 1 = nominal (uneven lamp, shadows)."""
+
+
 def contact_print(
     codes: NDArray[np.uint16] | NDArray[np.uint8],
     ppi: float,
@@ -26,15 +30,36 @@ def contact_print(
     *,
     film_flipped: bool = False,
     blur_mm: float = 0.1,
+    block: float = 1.0,
+    exposure: ExposureMap | None = None,
+    cards: tuple[tuple[float, float, float, float], ...] = (),
 ) -> FloatArray:
     """Normalized print tone ``y`` (0 = Dmax, 1 = paper) in the print's frame.
 
     Laying the film ink side down mirrors it back; a flipped film leaves the print mirrored.
+    ``block`` < 1: the densest ink still lets ``1 − block`` of the UV through (weak film).
+    ``exposure``: the dose through the film is ``(1 − p') · E(x, y)``; the response sees the
+    equivalent value ``1 − (1 − p') · E``.
+    ``cards``: rectangles ``(x, y, w, h)`` in mm of the design frame covered by an opaque card
+    during the exposure: there the paper stays white (y = 1), whatever the film.
     """
     p_eff = film_positive(codes)
     if not film_flipped:
         p_eff = p_eff[:, ::-1]
+    p_eff = p_eff * block
+    if exposure is not None:
+        h, w = p_eff.shape
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64) * (25.4 / ppi)
+        p_eff = np.clip(1 - (1 - p_eff) * exposure(xx, yy), 0, 1)
     y = response(p_eff)
+    width_mm = p_eff.shape[1] * 25.4 / ppi
+    k = ppi / 25.4
+    for x_mm, y_mm, w_mm, h_mm in cards:
+        if film_flipped:  # the print is the mirror image of the design
+            x_mm = width_mm - x_mm - w_mm
+        y[
+            round(y_mm * k) : round((y_mm + h_mm) * k), round(x_mm * k) : round((x_mm + w_mm) * k)
+        ] = 1.0
     sigma = blur_mm / 25.4 * ppi
     if sigma > 0.3:
         y = np.asarray(cv2.GaussianBlur(y, (0, 0), sigma), dtype=np.float64)

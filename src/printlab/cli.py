@@ -9,7 +9,13 @@ from typing import Annotated
 import typer
 
 from printlab.config import experiments_root
-from printlab.experiment import ExperimentError, generate_labcard, generate_sheet, measure_scan
+from printlab.experiment import (
+    ExperimentError,
+    fit_profile,
+    generate_labcard,
+    generate_sheet,
+    measure_scan,
+)
 from printlab.model.common import Process
 from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
 from printlab.version import __version__
@@ -334,6 +340,58 @@ def measure(
     typer.echo(f"Overlay da controllare: {out.overlay}")
     for w_ in m.warnings:
         typer.echo(f"Attenzione: {w_}")
+
+
+class TargetChoice(StrEnum):
+    LINEAR = "linear"
+    GAMMA = "gamma"
+    RANGE = "range"
+
+
+@app.command()
+def fit(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    target: Annotated[
+        TargetChoice, typer.Option(help="Obiettivo tonale g(p) (MATH §6).")
+    ] = TargetChoice.LINEAR,
+    gamma: Annotated[
+        float, typer.Option(help="Per --target gamma: γ < 1 schiarisce i mezzitoni.")
+    ] = 1.0,
+    y_lo: Annotated[float, typer.Option(help="Per --target range: tono più scuro voluto.")] = 0.0,
+    y_hi: Annotated[float, typer.Option(help="Per --target range: tono più chiaro voluto.")] = 1.0,
+    force: Annotated[bool, typer.Option(help="Rifà la curva se esiste già.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 6: dalle misure alla curva di correzione, al profilo (bozza) e al report HTML."""
+    from printlab.core.target import TargetKind, TargetSpec
+
+    params: dict[str, float] = {}
+    if target == TargetChoice.GAMMA:
+        params = {"gamma": gamma}
+    elif target == TargetChoice.RANGE:
+        params = {"y_lo": y_lo, "y_hi": y_hi}
+    try:
+        spec = TargetSpec(TargetKind(target.value), params)
+    except ValueError as exc:
+        typer.echo(f"Obiettivo non valido: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    folder = _experiment(experiment_id, root)
+    try:
+        out = fit_profile(folder, target=spec, force=force)
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    f = out.fit
+    typer.echo(f"Profilo (bozza): {out.profile_path}")
+    typer.echo(f"Report: {out.report_path}")
+    typer.echo(
+        f"Errore medio oggi {f.measured.mae:.3f}, previsto con la curva {f.predicted.mae:.3f}; "
+        f"gradini distinguibili {f.measured.separable}/{f.measured.intervals}; "
+        f"gamma utile {f.usable_range:.2f}."
+    )
+    for d in out.profile.diagnostics:
+        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
+        typer.echo(f"{label} [{d.code}]: {d.message_it}")
 
 
 @app.command("sample-photo")

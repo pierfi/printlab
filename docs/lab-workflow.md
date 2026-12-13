@@ -28,6 +28,18 @@ uv run printlab measure CAL-01 /percorso/scansione.tif
 - In `06_profile_v0/` escono `measurements.json`, con le letture grezze di ogni zona e le scale A e B separate, e `overlay.png`. **L'overlay va guardato**: il contorno magenta deve coincidere con i bordi della stampa, i rettangoli verdi stare dentro i gradini, quello azzurro sul bianco carta (`REF_PAPER`). Quelli arancioni sono zone con polvere o graffi, quelli rossi zone saturate.
 - Se i marker non si leggono: `--corners "x1,y1;x2,y2;x3,y3;x4,y4"`, cioè i centri dei 4 quadrati neri in pixel della scansione, in alto a sinistra, alto a destra, basso a destra, basso a sinistra, con l'etichetta in alto. Se la stampa è specchiata (la R si legge al contrario), aggiungere `--flipped`.
 
+## Passo 6 in pratica: la curva
+
+```bash
+uv run printlab fit CAL-01
+```
+
+- Legge `06_profile_v0/measurements.json` e scrive nella stessa cartella `profile.json` (profilo in **bozza**) e `report.html`, un file unico che si apre con qualsiasi browser, anche offline.
+- Il report mostra la risposta della catena con le due scale A e B, la curva di correzione, l'errore oggi e quello previsto con la curva, tre strisce simulate (obiettivo, oggi, con la curva), la tabella dei gradini e la catena. Le **diagnosi** dicono che cosa non va e che cosa cambiare: sovraesposizione, pellicola che non blocca, lampada disuniforme, pellicola capovolta, cartoncino dimenticato, scansione corretta in automatico. La teoria è nel [capitolo 8](teoria/08-diagnosi.md).
+- Obiettivo diverso dal lineare: `--target gamma --gamma 0.8` (mezzitoni più chiari) oppure `--target range --y-lo 0.05 --y-hi 0.95`. Il profilo registra sempre l'obiettivo scelto.
+- Per rifare la curva dopo una nuova misura: `--force`.
+- Se una diagnosi chiede di rifare la scala (plateau largo, lampada, pellicola capovolta), conviene farlo **prima** di stampare il foglio corretto: la curva vale solo per la catena che l'ha prodotta.
+
 ## Visite al laboratorio
 
 - **Visita 1** (dopo M2): consegna del foglio v0 e della scheda di stampa; domande di R8 (stampante, pellicola, ppi, 16 bit, preset).

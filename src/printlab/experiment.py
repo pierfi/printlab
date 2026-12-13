@@ -11,17 +11,23 @@ from typing import Literal
 
 import numpy as np
 
+from printlab.calibrate.diagnose import diagnose
+from printlab.calibrate.fit import FitError, WedgeFit, fit_measurements
+from printlab.calibrate.profile import build_profile
+from printlab.core.target import LINEAR, TargetSpec
 from printlab.io.hashing import sha256_file
 from printlab.io.images import read_photo_gray, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
 from printlab.measure.overlay import draw_overlay
-from printlab.measure.run import measure_sheet
-from printlab.measure.sample import ROI_FRACTION, RectMM, SamplingError
-from printlab.measure.spaces import SpaceUnavailableError, linearization
+from printlab.measure.run import measure_sheet, to_measurements
+from printlab.measure.sample import RectMM, SamplingError
+from printlab.measure.spaces import SpaceUnavailableError
 from printlab.model.common import MeasurementSpace, Process
 from printlab.model.experiment import ExperimentManifest, FileRecord
 from printlab.model.layout import SheetLayout
-from printlab.model.measurement import Detection, ScanInfo, SheetMeasurements
+from printlab.model.measurement import ScanInfo, SheetMeasurements
+from printlab.model.profile import Profile
+from printlab.report.html import render_report
 from printlab.targets.sheet import SheetSpec, build_sheet
 from printlab.version import __version__
 
@@ -31,6 +37,8 @@ SCAN_FOLDER = {"v0": "05_scan_v0"}
 PROFILE_FOLDER = {"v0": "06_profile_v0"}
 MEASUREMENTS_FILE = "measurements.json"
 OVERLAY_FILE = "overlay.png"
+PROFILE_FILE = "profile.json"
+REPORT_FILE = "report.html"
 DPI_MISMATCH = 0.01
 
 
@@ -303,15 +311,11 @@ def measure_scan(
         raise ExperimentError(str(exc)) from exc
     loc = result.location
     h, w = sc.data.shape[:2]
-    measurements = SheetMeasurements(
+    measurements = to_measurements(
+        result,
+        layout,
         experiment_id=manifest.id,
-        sheet_id=layout.sheet_id,
-        created=_now(),
-        tool_version=__version__,
-        layout_sha256=layout.design_sha256 or "0" * 64,
         space=space,
-        linearization=linearization(space),
-        roi_fraction=ROI_FRACTION,
         scan=ScanInfo(
             path=copy.relative_to(exp_folder).as_posix(),
             sha256=sha256_file(copy),
@@ -323,15 +327,9 @@ def measure_scan(
             height_px=h,
             has_icc=sc.info.has_icc,
         ),
-        detection=Detection(
-            method=loc.method,
-            flipped=loc.flipped,
-            reprojection_mm=loc.reprojection_mm,
-            scale_ratio=loc.scale_ratio,
-            homography=loc.homography.tolist(),
-        ),
-        readings=result.readings,
-        warnings=warnings + result.warnings,
+        created=_now(),
+        tool_version=__version__,
+        warnings=warnings,
     )
     out.mkdir(parents=True, exist_ok=True)
     json_path.write_text(measurements.to_json(), encoding="utf-8")
@@ -345,3 +343,68 @@ def measure_scan(
         mark_step(manifest, "5", date.today())
     save_manifest(exp_folder, manifest)
     return MeasureOutputs(copy, json_path, overlay_path, measurements)
+
+
+@dataclass(frozen=True)
+class FitOutputs:
+    profile_path: Path
+    report_path: Path
+    profile: Profile
+    fit: WedgeFit
+
+
+def profile_id(experiment_id: str, version: str) -> str:
+    """Profile ids are lower-case with dashes (schema ``printlab.profile/1``)."""
+    return f"{experiment_id.lower().replace('_', '-')}-{version}"
+
+
+def fit_profile(
+    exp_folder: Path,
+    *,
+    version: str = "v0",
+    target: TargetSpec = LINEAR,
+    force: bool = False,
+) -> FitOutputs:
+    """Step 6, second half: from ``measurements.json`` to a draft profile and the HTML report
+    (MATH §3.4–§7, diagnoses of §5.3–§5.4)."""
+    manifest = load_manifest(exp_folder)
+    if version not in PROFILE_FOLDER:
+        raise ExperimentError(f"versione '{version}' non ancora supportata (M5)")
+    out = exp_folder / PROFILE_FOLDER[version]
+    json_path = out / MEASUREMENTS_FILE
+    if not json_path.is_file():
+        raise ExperimentError(
+            f"{json_path} non esiste: misura prima la scansione con 'printlab measure'."
+        )
+    profile_path, report_path = out / PROFILE_FILE, out / REPORT_FILE
+    if profile_path.exists() and not force:
+        raise ExperimentError(f"{profile_path} esiste già: usa --force per rifare la curva.")
+    meas = SheetMeasurements.from_json(json_path.read_bytes())
+    try:
+        fit = fit_measurements(meas, target)
+    except (FitError, ValueError) as exc:
+        raise ExperimentError(str(exc)) from exc
+    profile = build_profile(
+        fit,
+        diagnose(fit),
+        profile_id=profile_id(manifest.id, version),
+        process=manifest.process,
+        chain=manifest.chain,
+        created=_now(),
+        tool_version=__version__,
+    )
+    overlay = out / OVERLAY_FILE
+    html = render_report(
+        fit,
+        profile,
+        experiment_id=manifest.id,
+        measurements_path=json_path.relative_to(exp_folder).as_posix(),
+        overlay_path=OVERLAY_FILE if overlay.is_file() else None,
+    )
+    profile_path.write_text(profile.to_json(), encoding="utf-8")
+    report_path.write_text(html, encoding="utf-8")
+    record_file(manifest, exp_folder, profile_path, "profile", "6")
+    record_file(manifest, exp_folder, report_path, "report", "6")
+    mark_step(manifest, "6", date.today())
+    save_manifest(exp_folder, manifest)
+    return FitOutputs(profile_path, report_path, profile, fit)
