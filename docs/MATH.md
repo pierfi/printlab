@@ -1,0 +1,321 @@
+# Print Lab — Matematica e convenzioni
+
+> Documento di riferimento per l'implementazione. Ogni formula qui ha un test corrispondente (vedi `PLAN.md`, §8).
+> Se cambi una formula nel codice, aggiorna questo file nello stesso commit.
+> Il prototipo `docs/prototypes/math_check.py` verifica numericamente i punti 5–8.
+
+---
+
+## 1. Notazione e convenzioni (vincolanti)
+
+| Simbolo | Significato | Dominio |
+|---|---|---|
+| `p` | valore tonale del **positivo** (immagine come deve apparire in stampa) | `[0, 1]`, **0 = nero / blu pieno**, **1 = bianco carta** |
+| `p'` | valore del positivo **dopo** la curva di correzione | `[0, 1]` |
+| `n` | valore del **negativo** scritto nel file per la pellicola | `n = 1 − p'` (0 = pellicola trasparente, 1 = inchiostro massimo) |
+| `m` | misura grezza di una patch dalla scansione (es. canale rosso) | unità dello scanner |
+| `y` | tono misurato **normalizzato** | `[0, 1]`, **0 = Dmax** (blu più scuro ottenibile), **1 = bianco carta** |
+| `f` | risposta della catena: `y = f(p')` | monotona non decrescente |
+| `g` | obiettivo: tono desiderato `y* = g(p)` | monotona crescente, `g(0)=0`, `g(1)=1` |
+| `c` | curva di correzione: `p' = c(p) = f⁻¹(g(p))` | `[0,1] → [0,1]` |
+
+Regole fisse:
+
+1. **La curva si applica sempre al positivo, prima dell'inversione.** Pipeline: `p → p' = c(p) → n = 1 − p' → specchiatura → file`.
+2. **La specchiatura avviene una sola volta, nel tool.** Il laboratorio non specchia.
+3. Tutto il calcolo interno è in `float64`; le immagini in memoria sono `float32` in `[0,1]`; i file sono **16 bit** salvo richiesta esplicita.
+4. Le misure fisiche sono in **millimetri**; la risoluzione di uscita in **ppi** (pixel per pollice). `px = round(mm / 25.4 × ppi)`.
+5. Ogni profilo dichiara esplicitamente: spazio di misura, canale, obiettivo `g`, convenzione di applicazione (`applied_to: positive_before_inversion`), `mirrored: true`.
+
+Con queste convenzioni `f`, `g` e `c` sono tutte **crescenti**: più chiaro nel positivo ⇒ più chiaro in stampa. Questo evita la classica confusione "curva per il positivo o per il negativo".
+
+---
+
+## 2. La scala di calibrazione (wedge)
+
+### 2.1 Valori dei gradini
+
+Per `N` gradini (default 21, opzioni 11/31/51):
+
+```
+p_i = i / (N − 1),   i = 0 … N−1
+```
+
+Se il file può essere stampato a 8 bit (vedi ricerca R8), i valori vanno resi **esattamente rappresentabili** a 8 bit, altrimenti l'arrotondamento del laboratorio sposta i gradini in modo non controllato:
+
+```
+p_i ← round(255 · p_i) / 255
+```
+
+Il tool salva nel layout i valori **effettivamente scritti** (non quelli teorici) e li usa nel fit.
+Con N = 21 la differenza massima è < 0,2 % del range: piccola, ma registrata.
+
+### 2.2 Il foglio è progettato come positivo
+
+Il foglio intero (marker, scale, riferimenti, etichette, foto di prova) viene disegnato **come deve apparire la stampa**, poi convertito in negativo con la pipeline di §1. Conseguenze utili:
+
+- i marker e le scritte escono in stampa **blu su bianco e leggibili**: niente rilevamento "invertito" o "specchiato" in condizioni normali;
+- se il negativo viene appoggiato dal lato sbagliato, la stampa esce **specchiata**: il rilevamento fallisce in lettura diretta e riesce sull'immagine ribaltata ⇒ diagnosi automatica "pellicola capovolta".
+
+Marker, scritte e cornici sono **solo** `p = 0` o `p = 1`: non ricevono mai la curva di correzione.
+
+### 2.3 Patch di riferimento
+
+| Patch | Valore positivo | Sulla pellicola | Serve a |
+|---|---|---|---|
+| `REF_DMAX` (grande) | `p = 0` | trasparente | misura del blu massimo `m_Dmax` |
+| `REF_INK` (grande) | `p = 1` | inchiostro massimo | bianco **ottenuto** dalla pellicola |
+| `REF_PAPER` | — (margine coperto con cartoncino) | — | bianco **vero** della carta `m_paper` |
+
+`REF_INK` vs `REF_PAPER` misura se l'inchiostro blocca abbastanza UV (§5.4).
+
+### 2.4 Scala doppia (uniformità di esposizione)
+
+Il foglio contiene **due copie** della scala in direzioni opposte (A: da sinistra a destra, B: da destra a sinistra), una sopra l'altra.
+Per ogni gradino `i` si hanno due letture in posizioni spaziali diverse:
+
+```
+y_i = (y_i^A + y_i^B) / 2                  # stima del tono, media su due posizioni
+u_i = y_i^A − y_i^B                         # segnale di disuniformità
+U   = pendenza della regressione di u_i su x_i^A − x_i^B   (x = posizione orizzontale, mm)
+```
+
+Se `|U| · larghezza_scala` supera una soglia (default 0,03 in unità `y`), il report segnala "esposizione disuniforme" (Notion, risoluzione problemi). La media A/B compensa al primo ordine un gradiente lineare.
+
+---
+
+## 3. Dalla scansione ai numeri
+
+### 3.1 Geometria
+
+1. Rilevare i 4 marker ArUco (ricerca R3) sul canale con più contrasto (rosso per la cianotipia).
+2. Calcolare l'omografia `H` dai centri dei marker in pixel ai centri nominali in mm del layout (`cv2.findHomography`, metodo RANSAC solo se > 4 punti).
+3. Ogni patch è un rettangolo nominale in mm → proiettato in pixel con `H`.
+4. Controlli: errore di riproiezione medio < 0,5 mm; scala stimata coerente con i dpi dichiarati della scansione (±5 %); se il rilevamento riesce solo sull'immagine ribaltata → `FILM_FLIPPED`.
+5. Fallback se i marker non si leggono: 4 angoli inseriti a mano (CLI `--corners` o clic nell'interfaccia).
+
+### 3.2 Campionamento della patch
+
+Per ogni patch si usa la **ROI centrale** (default 60 % del lato, per evitare bordi, diffusione e fibre di bordo):
+
+```
+m_i   = mediana(ROI_i)                      # robusta a polvere e fibre
+s_i   = 1.4826 · MAD(ROI_i)                 # deviazione standard robusta
+n_i   = numero di pixel nella ROI
+w_i   = n_i / max(s_i², s_floor²)           # peso per il fit (s_floor evita pesi infiniti)
+```
+
+Patch con `s_i` anomala (> 3 volte la mediana delle `s`) → segnalata come "contaminata" (polvere, graffio, macchia), mantenuta ma con peso ridotto; l'utente può escluderla solo indicando una causa (stesso principio di CyanoLUT).
+
+### 3.3 Canale e spazio di misura
+
+| Spazio (`measurement.space`) | Formula | Uso |
+|---|---|---|
+| `red` (default cianotipia) | `m = R` (valore del canale rosso della scansione) | massimo contrasto per il blu di Prussia |
+| `luma` | `m = 0.2126 R + 0.7152 G + 0.0722 B` su valori **linearizzati** | processi neutri/caldi (Pt/Pd, Van Dyke) |
+| `lstar` | `L*` da RGB tramite profilo dello scanner o carta grigia di riferimento | confronti percettivi, ΔE |
+| `density` | `D = −log10(r / r_paper)` con `r` riflettanza **lineare** | confronto con la letteratura (densità di riflessione) |
+
+Attenzione: senza un riferimento noto la scansione del laboratorio è **codificata in gamma**, non lineare. Per `red` e `luma` il fit funziona lo stesso (serve solo la monotonia), ma la "linearità" dell'obiettivo dipende dallo spazio scelto. Per `density` e `lstar` serve linearizzare lo scanner (ricerca R4: carta grigia di riferimento scansionata insieme alla stampa).
+
+### 3.4 Normalizzazione
+
+```
+y_i = (m_i − m_Dmax) / (m_paper − m_Dmax)
+```
+
+`m_paper` è il margine non esposto (`REF_PAPER`); se assente si usa `REF_INK` con avviso. Valori fuori da `[0,1]` di poco (rumore) vengono tagliati, di molto (> 0,05) generano un avviso di misura sospetta.
+
+---
+
+## 4. Tempo base (passo 3)
+
+Il giudizio principale è **visivo** (Piero non ha uno scanner). Il tool offre un aiuto opzionale da scansione o da **una sola foto del telefono** delle strisce: nella stessa foto la luce è comune, quindi i confronti **relativi** tra strisce sono affidabili anche se i valori assoluti non lo sono.
+
+Per tempi `t_k` crescenti e misure normalizzate rispetto al bianco carta della stessa foto:
+
+```
+d_k = 1 − m_k / m_paper                     # "quanto è blu" (0 = bianco)
+Δ_k = d_{k+1} − d_k
+t_base = min{ t_k : d_max − d_k ≤ δ }       con δ = max(0.02, 3·σ_d)
+```
+
+`σ_d` è il rumore stimato dalla dispersione interna delle strisce. Il report mostra la curva `d(t)` come nello schema del documento Notion (passo 3). Nessun modello parametrico è obbligatorio; un fit di saturazione `d(t) = d_∞ (1 − e^{−t/τ})` è solo un aiuto visivo (ricerca R7).
+
+---
+
+## 5. Stima della risposta `f`
+
+### 5.1 Regressione isotonica pesata (PAVA)
+
+Dati `(p_i, y_i, w_i)`, si cerca la sequenza non decrescente `ŷ` che minimizza `Σ w_i (y_i − ŷ_i)²`.
+Algoritmo Pool Adjacent Violators: si scorrono i punti; quando un blocco viola la monotonia lo si fonde con il precedente sostituendolo con la media pesata. Complessità O(N). Implementazione propria (≈ 20 righe) per evitare la dipendenza da scikit-learn; test di confronto con `sklearn.isotonic` solo in sviluppo.
+
+### 5.2 Interpolazione monotona (PCHIP)
+
+`f(p) = PCHIP(p_i, ŷ_i)` (Fritsch–Carlson, `scipy.interpolate.PchipInterpolator`): continua, monotona dove i dati sono monotoni, senza oscillazioni. I tratti piatti di `ŷ` restano piatti.
+
+### 5.3 Plateau
+
+Rumore di misura tipico `σ = mediana(s_i) / (m_paper − m_Dmax)` (in unità `y`, ridotto per la ROI se si usa la media). Un tratto tra due gradini è **non separabile** se
+
+```
+ŷ_{i+1} − ŷ_i < k · σ        (k = 2 default)
+```
+
+Un **plateau** è una sequenza di ≥ 2 tratti non separabili consecutivi.
+Interpretazione nel report (coerente con il documento Notion):
+
+- plateau verso il **blu** (p piccoli): le zone più trasparenti sono sovraesposte → codici sprecati; se coprono > 15 % del range: "riduci l'esposizione o rivedi il tempo base";
+- plateau verso il **bianco** (p grandi): più densità d'inchiostro di quanta ne serva → codici sprecati, di norma innocuo;
+- plateau **in mezzo**: anomalia di misura o di stampa → ripetere.
+
+La curva non "inventa" separazione dove non c'è: nei plateau l'inversa salta il tratto, e il report lo dice.
+
+### 5.4 Controlli di catena
+
+| Controllo | Condizione | Messaggio |
+|---|---|---|
+| Blocco UV insufficiente | `y(REF_INK) < 1 − 0.03` cioè l'inchiostro massimo non arriva al bianco carta | "La pellicola non protegge abbastanza le luci: la curva non può restituire il bianco." |
+| Dmax incoerente | `m(p=0 della scala)` diverso da `m_Dmax` oltre 3σ | "La zona trasparente della scala non corrisponde al riferimento: controlla esposizione/contatto." |
+| Gamma utile | `ŷ_max − ŷ_min` | numero riportato; se < 0,8 → avviso |
+
+---
+
+## 6. L'obiettivo `g`
+
+Default: **lineare nello spazio di misura scelto**, `g(p) = p`.
+Opzioni (parametro `target`):
+
+```
+lineare:          g(p) = p
+gamma:            g(p) = p^γ                              (γ < 1 schiarisce i mezzitoni, γ > 1 li scurisce)
+range ridotto:    g(p) = y_lo + (y_hi − y_lo) · p        (per non usare gli estremi più instabili)
+```
+
+Nota: un obiettivo "lineare" in `red` non è percettivamente uniforme. Per scegliere il default definitivo vedi ricerca R6 (confronto lineare-in-`red` vs lineare-in-`L*` su stampe reali).
+
+---
+
+## 7. Inversione e LUT
+
+### 7.1 Inversione numerica
+
+1. Campionare `f` su griglia densa `q_k = k/(K−1)`, `K = 4096`.
+2. Rendere la sequenza strettamente crescente: `F_k = max_{j≤k}(f(q_j)) + k·ε`, `ε = 10⁻⁹`.
+3. `c(p) = interp(g(p), F, q)` con `g(p)` tagliato in `[F_0, F_{K−1}]`.
+
+Round-trip verificato nel prototipo: errore massimo `4·10⁻⁶` su una funzione nota.
+
+### 7.2 LUT
+
+La curva si salva come LUT 1D da 4096 campioni (`c(q_k)`) nel profilo JSON. Applicazione a un'immagine a 16 bit: interpolazione lineare sulla LUT (`np.interp`), poi quantizzazione a 16 bit.
+
+### 7.3 Livelli utili
+
+Dopo la correzione non tutti i livelli d'ingresso producono livelli d'uscita distinti. Metrica nel report:
+
+```
+livelli_utili_8bit = | unique( round(255 · c(k/255)) ) |
+```
+
+Nel prototipo, su una catena con plateau marcato, solo **153 livelli su 256** restano distinti → a 8 bit c'è rischio di posterizzazione. Per questo la pipeline resta a 16 bit fino al file finale.
+
+---
+
+## 8. Iterazioni (raffinamento)
+
+Dopo aver stampato con la correzione `c₁`, la catena "corretta" ha risposta `f₁(p) = f(c₁(p))`. Misurandola si calcola
+
+```
+c₂ = f₁⁻¹ ∘ g
+```
+
+e la correzione totale è
+
+```
+c_tot(p) = c₁( c₂(p) )        ← prima c₂, poi c₁
+```
+
+Dimostrazione: `f(c_tot(p)) = f(c₁(c₂(p))) = f₁(c₂(p)) = g(p)`.
+
+Verifica numerica nel prototipo (prima stima grossolana a 6 gradini, poi rifinitura a 21):
+
+| Composizione | MAE | errore max |
+|---|---|---|
+| `c₁(c₂(p))` (corretta) | 0,006 | 0,015 |
+| `c₂(c₁(p))` (ordine sbagliato) | 0,018 | 0,046 |
+
+Il tool salva le correzioni come **catena** (`parent_profile` + LUT locale) e anche la LUT composta, così ogni passo resta tracciabile.
+
+**Criterio di arresto.** Iterare solo se l'errore supera il rumore: se `max|e_i| < 3σ` la catena è già al limite di misura e un'altra iterazione aggiunge solo rumore (nel prototipo, alla seconda iterazione l'errore non scende: 0,009 → 0,013 con σ = 0,006).
+
+---
+
+## 9. Metriche di qualità
+
+Per una scala misurata contro l'obiettivo:
+
+```
+e_i      = y_i − g(p_i)
+MAE      = mean |e_i|
+E_max    = max |e_i|
+RMS      = sqrt(mean e_i²)
+separabili = #{ i : y_{i+1} − y_i ≥ 2σ }         (gradini distinguibili, su N−1)
+uniformità = CV(y_{i+1} − y_i)                    (coefficiente di variazione dei passi)
+```
+
+Valori indicativi di accettazione per il profilo v1 (da confermare con dati reali, ricerca R6): `E_max ≤ 0,05`, `MAE ≤ 0,02`, separabili ≥ 18/20, nessun plateau centrale.
+Con lo spazio `lstar` si riporta anche `ΔE*` (solo ΔL*, la tinta non si corregge).
+
+---
+
+## 10. Esportazioni
+
+### 10.1 Photoshop `.acv`
+
+Formato binario big-endian (struttura da confermare in R2): `version (u16, 1 o 4)`, `count (u16)` curve (master + canali), per ogni curva `npoints (u16)` e poi `npoints` coppie `(output u16, input u16)` in 0–255. Limite pratico: **16 punti per curva** (ricerca R2).
+Riduzione dei punti: partendo dalla LUT, selezione greedy dei punti che minimizzano l'errore massimo, **ricostruendo la curva con lo stesso spline che usa Photoshop** (da verificare, R2). Il report indica l'errore massimo introdotto dall'export.
+Attenzione alla convenzione: la curva esportata è `c` sul positivo (input = p, output = p'), da applicare **prima** di invertire.
+
+### 10.2 `.cube`
+
+LUT 1D (`LUT_1D_SIZE 4096`) e, per i programmi che accettano solo LUT 3D, una LUT 3D (`LUT_3D_SIZE 33`) che applica `c` alla luminanza mantenendo R=G=B. Quale programma accetta quale variante è oggetto della ricerca R2.
+
+### 10.3 CSV
+
+Due file: misure grezze per patch (`i, p_i, m_i, s_i, y_i, peso, flag`) e LUT (`q, c(q)`).
+
+---
+
+## 11. Anteprima di stampa (soft proof)
+
+Dalle patch misurate si costruisce una tabella colore `C(p')` = colore medio della stampa (RGB della scansione, convertito in Lab se lo scanner è caratterizzato). Per un pixel del positivo `p`:
+
+```
+colore_previsto = C( c(p) )      interpolazione in Lab tra i gradini vicini
+```
+
+L'anteprima mostra **come uscirà la stampa con quella catena**, colore della carta incluso. È etichettata "simulazione non colorimetrica" finché lo scanner non è caratterizzato (R4, R12).
+
+---
+
+## 12. Estensioni future (non nella v1)
+
+### 12.1 Negativi colorati (metodo a tinta, ispirato a PDN)
+
+Il negativo non è grigio ma una tinta `κ` (RGB) scalata: `RGB_file = 1 − (1 − κ) · n` (con `n` in [0,1]). Una griglia di tinte stampata e esposta al tempo base individua la tinta che porta `REF_INK` esattamente al bianco carta con il minimo di inchiostro. Il brevetto US7085490 risulta scaduto (2024): idea utilizzabile, da riscrivere senza copiare materiali di terzi (R10).
+
+### 12.2 Linearizzazione di curve QuadToneRIP (`.quad`)
+
+Se un giorno si stampa in proprio con Epson + QTR, la correzione non si applica all'immagine ma all'ingresso di ogni canale d'inchiostro della curva `.quad` (256 valori per canale):
+
+```
+quad_k_new(v) = quad_k_old( h(v) )
+```
+
+dove `h` è la stessa `c` riscritta nella convenzione d'ingresso di QTR (quale valore d'ingresso corrisponde al nero, se QTR riceve il positivo o il negativo). Questa convenzione va stabilita in R11 prima di scrivere codice: un errore qui inverte la correzione.
+
+### 12.3 Pt/Pd e sovrastampa
+
+Stessa matematica con `space = luma` o `lstar` e profili separati. Per la sovrastampa cianotipia-su-palladio servono due curve con lo stesso registro geometrico (spec 05, Layer Lab).

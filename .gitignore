@@ -1,0 +1,30 @@
+# Dati reali di Piero: mai in git
+experiments/
+_archive/
+
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# File pesanti generati
+*.tif
+*.tiff
+!tests/golden/**/*.tif
+out/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
