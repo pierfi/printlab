@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -115,6 +115,8 @@ def test_unknown_fields_are_rejected() -> None:
 def make_layout() -> SheetLayout:
     return SheetLayout(
         sheet_id="CAL-01_sheet_v0",
+        created=date(2026, 12, 13),
+        tool_version="0.1.0",
         page=Page(width_mm=210, height_mm=297, ppi=360),
         marker_dictionary="DICT_4X4_50",
         markers=[Marker(id=0, cx_mm=15, cy_mm=15, side_mm=20)],
@@ -124,11 +126,17 @@ def make_layout() -> SheetLayout:
                 kind="wedge",
                 rect=Rect(x_mm=30, y_mm=40, w_mm=7, h_mm=12),
                 p=0.0,
+                p_written=0.0,
                 wedge="A",
                 index=0,
             ),
             Patch(
-                id="REF_DMAX", kind="ref_dmax", rect=Rect(x_mm=30, y_mm=80, w_mm=30, h_mm=30), p=0.0
+                id="REF_DMAX",
+                kind="ref_dmax",
+                rect=Rect(x_mm=30, y_mm=80, w_mm=30, h_mm=30),
+                p=0.0,
+                p_written=0.0,
+                tonal=False,
             ),
             Patch(id="PHOTO", kind="photo", rect=Rect(x_mm=100, y_mm=150, w_mm=90, h_mm=120)),
         ],
@@ -152,6 +160,19 @@ def test_layout_round_trip() -> None:
         {"id": "X", "kind": "ref_ink", "rect": {"x_mm": 0, "y_mm": 0, "w_mm": 5, "h_mm": 5}},
         {"id": "X", "kind": "photo", "rect": {"x_mm": 200, "y_mm": 0, "w_mm": 50, "h_mm": 5}},
         {"id": "A00", "kind": "photo", "rect": {"x_mm": 0, "y_mm": 0, "w_mm": 5, "h_mm": 5}},
+        {
+            "id": "R",
+            "kind": "ref_ink",
+            "rect": {"x_mm": 0, "y_mm": 0, "w_mm": 5, "h_mm": 5},
+            "p": 1.0,
+            "p_written": 1.0,
+        },  # references must not be tonal
+        {
+            "id": "U",
+            "kind": "uniformity",
+            "rect": {"x_mm": 0, "y_mm": 0, "w_mm": 5, "h_mm": 5},
+            "p": 0.5,
+        },  # p without p_written
     ],
 )
 def test_layout_rejects_invalid_patches(bad: dict[str, object]) -> None:

@@ -3,6 +3,7 @@
 > Documento di riferimento per l'implementazione. Ogni formula qui ha un test corrispondente (vedi `PLAN.md`, §8).
 > Se cambi una formula nel codice, aggiorna questo file nello stesso commit.
 > Il prototipo `docs/prototypes/math_check.py` verifica numericamente i punti 5–8.
+> La spiegazione della teoria dietro queste formule è in [`teoria/`](teoria/README.md).
 
 ---
 
@@ -68,6 +69,7 @@ Marker, scritte e cornici sono **solo** `p = 0` o `p = 1`: non ricevono mai la c
 | `REF_DMAX` (grande) | `p = 0` | trasparente | misura del blu massimo `m_Dmax` |
 | `REF_INK` (grande) | `p = 1` | inchiostro massimo | bianco **ottenuto** dalla pellicola |
 | `REF_PAPER` | — (margine coperto con cartoncino) | — | bianco **vero** della carta `m_paper` |
+| `UNIFORMITY` (striscia larga quanto le scale) | `p = 128/255` | mezzotono costante | profilo dell'esposizione lungo x (§2.4) |
 
 `REF_INK` vs `REF_PAPER` misura se l'inchiostro blocca abbastanza UV (§5.4).
 
@@ -86,14 +88,16 @@ Le due letture si salvano **sempre separate** nelle misure e nel profilo (`data`
 
 Se `|U| · larghezza_scala` supera una soglia (default 0,03 in unità `y`), il report segnala "esposizione disuniforme" (Notion, risoluzione problemi). La media A/B compensa al primo ordine un gradiente lineare.
 
+La scala doppia vede e annulla solo la componente **dispari** dell'errore d'esposizione lungo x (le due scale sono simmetriche rispetto al centro); un gradiente verticale compare come media di `u_i` diversa da zero; la vignettatura (componente **pari**) non è né annullata né vista da `U` (R-14). Per questo il foglio ha una striscia `UNIFORMITY` a mezzotono costante su tutta la larghezza: il suo profilo lungo x misura direttamente la componente pari.
+
 ---
 
 ## 3. Dalla scansione ai numeri
 
 ### 3.1 Geometria
 
-1. Rilevare i 4 marker ArUco (ricerca R3) sul canale con più contrasto (rosso per la cianotipia).
-2. Calcolare l'omografia `H` dai centri dei marker in pixel ai centri nominali in mm del layout (`cv2.findHomography`, metodo RANSAC solo se > 4 punti).
+1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, ID 0–3, lato 20 mm, R-03) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5–99,5 %.
+2. Calcolare l'omografia `H` dai **16 angoli** dei 4 marker (posizioni nominali in mm del layout → pixel), ai minimi quadrati (`cv2.findHomography`, metodo 0). Con i soli 4 centri l'omografia passerebbe esattamente per i punti e l'errore di riproiezione sarebbe sempre zero; con 16 angoli è sovradeterminata e l'errore misura davvero la qualità del rilevamento.
 3. Ogni patch è un rettangolo nominale in mm → proiettato in pixel con `H`.
 4. Controlli: errore di riproiezione medio < 0,5 mm; scala stimata coerente con i dpi dichiarati della scansione (±5 %); se il rilevamento riesce solo sull'immagine ribaltata → `FILM_FLIPPED`.
 5. Fallback se i marker non si leggono: 4 angoli inseriti a mano (CLI `--corners` o clic nell'interfaccia).

@@ -1,0 +1,71 @@
+"""Virtual lab, M2 subset: contact print of a lab file and a simple scan (PLAN §8.2).
+
+Not physically exact: it exists to check that the software finds what it must.
+"""
+
+from collections.abc import Callable
+
+import cv2
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
+FloatArray = NDArray[np.float64]
+
+
+def film_positive(codes: NDArray[np.uint16] | NDArray[np.uint8]) -> FloatArray:
+    """Value ``p'`` seen by the paper through the film, in the file's own frame."""
+    gray = codes[:, :, 0] if codes.ndim == 3 else codes
+    full = 65535.0 if gray.dtype == np.uint16 else 255.0
+    return 1.0 - gray.astype(np.float64) / full
+
+
+def contact_print(
+    codes: NDArray[np.uint16] | NDArray[np.uint8],
+    ppi: float,
+    response: Callable[[ArrayLike], FloatArray],
+    *,
+    film_flipped: bool = False,
+    blur_mm: float = 0.1,
+) -> FloatArray:
+    """Normalized print tone ``y`` (0 = Dmax, 1 = paper) in the print's frame.
+
+    Laying the film ink side down mirrors it back; a flipped film leaves the print mirrored.
+    """
+    p_eff = film_positive(codes)
+    if not film_flipped:
+        p_eff = p_eff[:, ::-1]
+    y = response(p_eff)
+    sigma = blur_mm / 25.4 * ppi
+    if sigma > 0.3:
+        y = np.asarray(cv2.GaussianBlur(y, (0, 0), sigma), dtype=np.float64)
+    return np.clip(y, 0, 1)
+
+
+def scan(
+    y: FloatArray,
+    ppi: float,
+    rng: np.random.Generator,
+    *,
+    dpi: float = 300,
+    rotate_deg: float = 0.0,
+    m_dmax: float = 0.12,
+    m_paper: float = 0.85,
+    gamma: float = 2.2,
+    noise: float = 0.005,
+    margin_mm: float = 10.0,
+) -> NDArray[np.uint16]:
+    """Red-channel scan: tone → reflectance, rotation and resampling, gamma, noise, 16 bit.
+
+    ``margin_mm`` of unexposed paper surrounds the print (REF_PAPER area).
+    """
+    refl = m_dmax + (m_paper - m_dmax) * y
+    pad = round(margin_mm / 25.4 * ppi)
+    refl = np.pad(refl, pad, constant_values=m_paper)
+    h, w = refl.shape
+    k = dpi / ppi
+    m = cv2.getRotationMatrix2D((w / 2, h / 2), rotate_deg, k)
+    out_w, out_h = round(w * k), round(h * k)
+    m[:, 2] += [(out_w - w) / 2, (out_h - h) / 2]
+    img = cv2.warpAffine(refl, m, (out_w, out_h), flags=cv2.INTER_AREA, borderValue=m_paper)
+    img = np.clip(img, 0, 1) ** (1 / gamma) + rng.normal(0, noise, img.shape)
+    return np.asarray((np.clip(img, 0, 1) * 65535).round(), dtype=np.uint16)
