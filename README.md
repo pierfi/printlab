@@ -2,7 +2,55 @@
 
 Strumento locale per calibrare negativi digitali per stampe a contatto (cianotipia, poi platino-palladio) e preparare negativi pronti da far stampare a un laboratorio fine art.
 
-> Stato: in sviluppo (M4: curva di correzione, diagnosi e report; M3: misura dalla scansione; M2: foglio di calibrazione e schede per il laboratorio). Il README completo arriva con la v1.0 (M9).
+> Stato: in sviluppo. Fatto: foglio di calibrazione e schede per il laboratorio (M2), misura dalla scansione (M3), curva di correzione, diagnosi e report (M4). Prossimo: i negativi corretti delle foto (M5). Il README completo arriva con la v1.0 (M9).
+
+## A cosa serve
+
+La cianotipia non risponde in modo lineare alla luce: un negativo che a schermo ha una sfumatura regolare stampa con le ombre chiuse in un blu piatto e le luci schiacciate. La cura è una curva applicata alla foto prima di farne il negativo. Quella curva dipende da tutta la catena (stampante e pellicola del laboratorio, carta, chimica, lampada, tempi), quindi Print Lab la **misura** invece di indovinarla.
+
+![Tre strisce simulate: l'obiettivo, una stampa sovraesposta senza correzione con un lungo tratto di blu piatto, e la stessa stampa con la curva, di nuovo regolare](docs/img/readme-strips.svg)
+
+*Una rampa dal blu alla carta stampata con una catena sovraesposta: senza correzione il primo quarto esce tutto blu pieno; con la curva la sfumatura torna regolare. Laboratorio virtuale, colori indicativi.*
+
+## Come funziona
+
+Si stampa una scala di grigi nota, la si espone, la si fa scansionare; Print Lab misura come la catena ha trasformato ogni gradino e calcola la curva che compensa quella trasformazione. Il lavoro passa tra tre attori:
+
+```mermaid
+flowchart TD
+    s1["1 · Tu: fissi la catena<br/>printlab init"] --> s2a["2a · Print Lab: genera il foglio<br/>printlab sheet"]
+    s2a --> s2b["2b · Laboratorio: stampa su pellicola<br/>scheda: printlab labcard --kind print"]
+    s2b --> s3["3 · Tu: tempo base con il test a strisce"]
+    s3 --> s4["4 · Tu: esponi la scala<br/>cartoncino su REF_PAPER"]
+    s4 --> s5["5 · Laboratorio: scansione di misura<br/>scheda: printlab labcard --kind scan"]
+    s5 --> s6["6 · Print Lab: misura, curva, diagnosi<br/>printlab measure, printlab fit"]
+    s6 -. "la diagnosi chiede di rifare la scala" .-> s4
+    s6 --> s7a["7a · Print Lab: foglio corretto (M5)"]
+    s7a --> s7b["7b · Laboratorio: stampa del foglio corretto"]
+    s7b --> s8["8 · Tu: esponi la verifica"]
+    s8 --> s9a["9a · Laboratorio: scansione di verifica"]
+    s9a --> s9b["9b · Print Lab: confronto e profilo (M6)"]
+    s9b -. "raffina" .-> s7a
+    classDef oggi fill:#e3eefc,stroke:#257de0,stroke-width:2px,color:#191919
+    classDef dopo stroke-dasharray:5 4,color:#666666
+    class s1,s2a,s6 oggi
+    class s7a,s9b dopo
+```
+
+*In blu i passi che Print Lab fa già; tratteggiati quelli in arrivo.*
+
+Il passo 6 produce un report HTML. Il cuore sono due grafici: come la catena trasforma il positivo, e la curva che la raddrizza.
+
+<p>
+<img src="docs/img/readme-response.svg" width="49%" alt="Risposta della catena: punti misurati delle scale A e B, risposta stimata e obiettivo lineare; i primi gradini restano a zero, nella fascia del plateau">
+<img src="docs/img/readme-correction.svg" width="49%" alt="Curva di correzione: parte con un salto oltre il plateau, sta sopra la diagonale nelle ombre e sotto nelle luci">
+</p>
+
+*A sinistra, la risposta misurata `f` (linea nera) contro l'obiettivo lineare (tratteggiato): la fascia azzurra è il plateau, sei gradini che escono tutti blu pieno. A destra, la correzione `c = f⁻¹ ∘ g` che Print Lab applica al positivo prima di invertirlo: salta il plateau e redistribuisce i toni. Stesso scenario simulato delle strisce.*
+
+Il report aggiunge le diagnosi con l'azione consigliata (sovraesposizione, pellicola che non blocca, lampada disuniforme, pellicola capovolta, scansione corretta in automatico...), la tabella dei gradini e la catena. Come leggerlo: [`docs/teoria/08-diagnosi.md`](docs/teoria/08-diagnosi.md).
+
+Le figure si rigenerano con `uv run python docs/scripts/readme_figures.py`: vengono dal laboratorio virtuale, mai da dati reali.
 
 ## Installazione (WSL)
 
@@ -12,17 +60,28 @@ uv run printlab --help
 uv run pytest -q
 ```
 
-Per provare senza foto reali: `uv run printlab sample-photo foto-prova.tif` genera una foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso), utilizzabile per esempio con `printlab sheet CAL-01 --photo foto-prova.tif`.
+## Uso in breve
+
+```bash
+uv run printlab init CAL-01                         # passo 1: esperimento e manifest
+uv run printlab sheet CAL-01                        # passo 2a: foglio da stampare su pellicola
+uv run printlab labcard CAL-01 --kind print         # passo 2b: scheda di stampa per il laboratorio
+uv run printlab labcard CAL-01 --kind scan          # passo 5: scheda di scansione
+uv run printlab measure CAL-01 scansione.tif        # passo 6: misura e overlay di controllo
+uv run printlab fit CAL-01                          # passo 6: curva, profilo in bozza, report
+```
+
+Gli esperimenti stanno fuori dal repository, in `~/printlab-data/experiments/` (o `$PRINTLAB_EXPERIMENTS`). Per provare senza foto reali: `uv run printlab sample-photo foto-prova.tif` genera una foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso), utilizzabile per esempio con `printlab sheet CAL-01 --photo foto-prova.tif`.
 
 ## Documentazione
 
-- [`docs/PLAN.md`](docs/PLAN.md) — obiettivi, architettura, milestone
-- [`docs/teoria/`](docs/teoria/README.md) — la teoria dietro il progetto: catena tonale, misura, regressione monotona, marker, file, uniformità, materiali, lettura del report
-- [`docs/MATH.md`](docs/MATH.md) — formule e convenzioni (vincolanti)
-- [`docs/conventions.md`](docs/conventions.md) — sintesi operativa delle convenzioni
-- [`docs/lab-workflow.md`](docs/lab-workflow.md) — flusso con il laboratorio
-- [`docs/RESEARCH.md`](docs/RESEARCH.md) — ricerche aperte
-- [`proposals/README.md`](proposals/README.md) — statuto delle proposals: come entrano nel repo le idee di chatbot e persone esterne
+- [`docs/PLAN.md`](docs/PLAN.md): obiettivi, architettura, milestone
+- [`docs/teoria/`](docs/teoria/README.md): la teoria dietro il progetto: catena tonale, misura, regressione monotona, marker, file, uniformità, materiali, lettura del report
+- [`docs/MATH.md`](docs/MATH.md): formule e convenzioni (vincolanti)
+- [`docs/conventions.md`](docs/conventions.md): sintesi operativa delle convenzioni
+- [`docs/lab-workflow.md`](docs/lab-workflow.md): flusso con il laboratorio, comandi passo per passo
+- [`docs/RESEARCH.md`](docs/RESEARCH.md): ricerche aperte
+- [`proposals/README.md`](proposals/README.md): statuto delle proposals, come entrano nel repo le idee di chatbot e persone esterne
 
 ## Ringraziamenti e ispirazioni
 
