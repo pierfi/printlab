@@ -25,7 +25,7 @@ flowchart TD
     s4 --> s5["5 · Laboratorio: scansione di misura<br/>scheda: printlab labcard --kind scan"]
     s5 --> s6["6 · Print Lab: misura, curva, diagnosi<br/>printlab measure, printlab fit"]
     s6 -. "la diagnosi chiede di rifare la scala" .-> s4
-    s6 --> s7a["7a · Print Lab: foglio corretto (M5)"]
+    s6 --> s7a["7a · Print Lab: foglio corretto<br/>printlab sheet --profile"]
     s7a --> s7b["7b · Laboratorio: stampa del foglio corretto"]
     s7b --> s8["8 · Tu: esponi la verifica"]
     s8 --> s9a["9a · Laboratorio: scansione di verifica"]
@@ -33,8 +33,8 @@ flowchart TD
     s9b -. "raffina" .-> s7a
     classDef oggi fill:#e3eefc,stroke:#257de0,stroke-width:2px,color:#191919
     classDef dopo stroke-dasharray:5 4,color:#666666
-    class s1,s2a,s6 oggi
-    class s7a,s9b dopo
+    class s1,s2a,s6,s7a oggi
+    class s9b dopo
 ```
 
 *In blu i passi che Print Lab fa già; tratteggiati quelli in arrivo.*
@@ -69,6 +69,8 @@ uv run printlab labcard CAL-01 --kind print         # passo 2b: scheda di stampa
 uv run printlab labcard CAL-01 --kind scan          # passo 5: scheda di scansione
 uv run printlab measure CAL-01 scansione.tif        # passo 6: misura e overlay di controllo
 uv run printlab fit CAL-01                          # passo 6: curva, profilo in bozza, report
+uv run printlab sheet CAL-01 --profile cal-01-v0    # passo 7a: scala e foto di prova corrette
+uv run printlab negative foto.tif --profile cal-01-v0 --size-cm 13 18   # negativo di una foto
 ```
 
 Gli esperimenti stanno fuori dal repository, in `~/printlab-data/experiments/` (o `$PRINTLAB_EXPERIMENTS`). Per provare senza foto reali: `uv run printlab sample-photo foto-prova.tif` genera una foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso), utilizzabile per esempio con `printlab sheet CAL-01 --photo foto-prova.tif`.

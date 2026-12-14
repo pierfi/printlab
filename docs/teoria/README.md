@@ -14,5 +14,6 @@ Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si s
 | 6 | [Uniformità dell'esposizione](06-uniformita.md) | scala doppia, componenti pari e dispari |
 | 7 | [Materiali e ricalibrazione](07-materiali.md) | carta, chimica, luce: cosa cambia la curva e quando rifarla |
 | 8 | [Leggere il report](08-diagnosi.md) | rumore di una lettura, plateau, riferimenti come testimoni, "lineare" in che cosa |
+| 9 | [Dalla foto al negativo](09-negativi.md) | profili ICC, mixer monocromatico, dimensione fisica, striscia di controllo |
 
 Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.
