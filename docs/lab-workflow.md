@@ -11,7 +11,7 @@
 | 4 | Piero | Espone la scala al tempo base, con il riquadro `REF_PAPER` coperto da un cartoncino | — | — |
 | 5 | Laboratorio | Scansione di misura: RGB 16 bit, 600 dpi, nessuna correzione automatica, margini inclusi | `printlab labcard CAL-01 --kind scan` | M2 |
 | 6 | Tool | Misura i gradini, calcola la curva, diagnostica | `printlab measure` + `printlab fit` | M3, M4 |
-| 7a | Tool | Genera scala corretta e foto di prova corretta | `printlab sheet CAL-01 --profile …` | M5 |
+| 7a | Tool | Genera scala corretta e foto di prova corretta | `printlab sheet CAL-01 --profile cal-01-v0` | M5 |
 | 7b | Laboratorio | Stampa con le stesse impostazioni | `labcard --kind print` | M2 |
 | 8 | Piero | Espone la verifica | — | — |
 | 9a | Laboratorio | Scansione di verifica (insieme alla stampa v0) | `labcard --kind scan` | M2 |
@@ -39,6 +39,29 @@ uv run printlab fit CAL-01
 - Obiettivo diverso dal lineare: `--target gamma --gamma 0.8` (mezzitoni più chiari) oppure `--target range --y-lo 0.05 --y-hi 0.95`. Il profilo registra sempre l'obiettivo scelto.
 - Per rifare la curva dopo una nuova misura: `--force`.
 - Se una diagnosi chiede di rifare la scala (plateau largo, lampada, pellicola capovolta), conviene farlo **prima** di stampare il foglio corretto: la curva vale solo per la catena che l'ha prodotta.
+
+## Passo 7a in pratica: il foglio corretto
+
+```bash
+uv run printlab sheet CAL-01 --profile cal-01-v0
+```
+
+- `--profile` accetta l'id del profilo (lo si cerca prima in questo esperimento, poi negli altri) oppure il percorso di un `profile.json`.
+- Il foglio v1 esce in `07_sheet_v1/` con lo stesso formato del v0 (pagina, ppi, bit, gradini), senza ripetere le opzioni: le due stampe differiscono solo per la curva. La curva va sulle scale A e B, sulla striscia di uniformità e sulla foto di prova; marker, riferimenti e scritte restano puri. Il layout registra per ogni gradino il valore di progetto `p` e quello scritto `p_written = c(p)`.
+- La foto di prova è la stessa del v0: al passo 2a il tool ne ha salvato una copia in `02_sheet_v0/photo/` (la foto originale non viene mai toccata). Con `--photo` se ne usa un'altra.
+- Accanto al foglio c'è la scheda di stampa (passo 7b): stesse impostazioni del v0.
+
+## Dalla foto al negativo
+
+```bash
+uv run printlab negative foto.tif --profile cal-01-v1 --size-cm 13 18
+```
+
+- Formati: TIFF, PNG, JPEG, a 8 o 16 bit. I RAW vanno sviluppati ed esportati in TIFF 16 bit con il profilo colore incorporato. Foto enormi o danneggiate vengono rifiutate con un messaggio (`--max-pixels` per alzare il limite).
+- `--size-cm L A` è la dimensione dell'immagine stampata: la foto intera ci entra; con `--crop` riempie il riquadro e viene tagliata al centro.
+- `--weights r,g,b` cambia il mixer monocromatico (default: luminanza; `1,0,0` è un filtro rosso). Teoria: [capitolo 9](teoria/09-negativi.md).
+- Esce `<foto>_<profilo>_<L>x<A>mm_<ppi>ppi_MIRRORED.tif`, già invertito e specchiato, con margini, striscia di controllo di 11 gradini ed etichetta, più un `.negative.json` con hash, profilo e geometria. Cartella: `~/printlab-data/negatives/` (o `--out`, o `$PRINTLAB_NEGATIVES`).
+- Senza profilo serve `--no-curve`, e il negativo è etichettato "nessuna curva". Un profilo in bozza viene segnalato: non è ancora verificato da una stampa.
 
 ## Visite al laboratorio
 

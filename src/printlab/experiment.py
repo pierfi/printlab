@@ -16,7 +16,7 @@ from printlab.calibrate.fit import FitError, WedgeFit, fit_measurements
 from printlab.calibrate.profile import build_profile
 from printlab.core.target import LINEAR, TargetSpec
 from printlab.io.hashing import sha256_file
-from printlab.io.images import read_photo_gray, read_scan, write_tiff
+from printlab.io.images import MAX_INPUT_PIXELS, ImageReadError, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
 from printlab.measure.overlay import draw_overlay
 from printlab.measure.run import measure_sheet, to_measurements
@@ -27,12 +27,14 @@ from printlab.model.experiment import ExperimentManifest, FileRecord
 from printlab.model.layout import SheetLayout
 from printlab.model.measurement import ScanInfo, SheetMeasurements
 from printlab.model.profile import Profile
+from printlab.negative.mono import Weights, read_mono
+from printlab.profiles import LoadedProfile
 from printlab.report.html import render_report
-from printlab.targets.sheet import SheetSpec, build_sheet
+from printlab.targets.sheet import PAGE_SIZES_MM, SheetSpec, build_sheet
 from printlab.version import __version__
 
 MANIFEST = "manifest.json"
-SHEET_FOLDER = {"v0": "02_sheet_v0"}
+SHEET_FOLDER = {"v0": "02_sheet_v0", "v1": "07_sheet_v1"}
 SCAN_FOLDER = {"v0": "05_scan_v0"}
 PROFILE_FOLDER = {"v0": "06_profile_v0"}
 MEASUREMENTS_FILE = "measurements.json"
@@ -89,44 +91,110 @@ class SheetOutputs:
     layout_model: SheetLayout
 
 
+def _sheet_photo(
+    exp_folder: Path, manifest: ExperimentManifest, photo: Path | None, version: str
+) -> Path | None:
+    """The test photo of a sheet. v0 keeps a copy of the given photo (inputs are never
+    touched); v1 reuses that copy unless another photo is given."""
+    if photo is not None:
+        if not photo.is_file():
+            raise ExperimentError(f"foto non trovata: {photo}")
+        return photo
+    if version == "v0":
+        return None
+    for record in manifest.files:
+        if record.role == "photo" and record.step == "2a":
+            path = exp_folder / record.path
+            if not path.is_file() or sha256_file(path) != record.sha256:
+                raise ExperimentError(
+                    f"la copia della foto di prova {path} manca o è cambiata: indicala con --photo"
+                )
+            return path
+    return None
+
+
+def _copy_photo(exp_folder: Path, photo: Path, out: Path) -> Path:
+    dest_dir = out / "photo"
+    dest = dest_dir / photo.name
+    if photo.resolve() == dest.resolve():
+        return dest
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for old in dest_dir.iterdir():  # one photo per sheet: a regenerated sheet replaces it
+        if old.is_file():
+            old.unlink()
+    shutil.copy2(photo, dest)
+    return dest
+
+
 def generate_sheet(
     exp_folder: Path,
     *,
     version: str = "v0",
     photo: Path | None = None,
+    profile: LoadedProfile | None = None,
     ppi: int | None = None,
     bits: Literal[8, 16] | None = None,
     mode: Literal["gray", "rgb"] | None = None,
-    page: str = "a4",
-    steps: int = 21,
+    page: str | None = None,
+    steps: int | None = None,
+    weights: Weights | None = None,
+    max_pixels: int = MAX_INPUT_PIXELS,
     day: date | None = None,
     force: bool = False,
 ) -> SheetOutputs:
-    """Step 2a: sheet TIFF + layout + print card; file format defaults come from the manifest."""
+    """Step 2a (v0, no curve) or 7a (v1, the profile's curve on wedges and photo): sheet TIFF +
+    layout + print card. Format defaults come from the manifest (v0) or from the v0 sheet (v1),
+    so that the two sheets differ only by the curve."""
     manifest = load_manifest(exp_folder)
     if version not in SHEET_FOLDER:
-        raise ExperimentError(f"versione '{version}' non ancora supportata (M5)")
+        raise ExperimentError(f"versione '{version}' non supportata")
+    if (version == "v1") != (profile is not None):
+        raise ExperimentError(
+            "il foglio v1 (passo 7a) richiede un profilo, il foglio v0 non ne usa"
+        )
     out = exp_folder / SHEET_FOLDER[version]
     if out.exists() and not force:
         raise ExperimentError(
             f"{out} esiste già: usa --force per rigenerare il foglio (i file generati "
             "vengono sostituiti)."
         )
+    if profile is not None and profile.profile.process != manifest.process:
+        raise ExperimentError(
+            f"il profilo {profile.profile.id} è per '{profile.profile.process.value}', "
+            f"l'esperimento per '{manifest.process.value}'"
+        )
     fmt = manifest.chain.file_format
+    base_ppi, base_bits, base_mode, base_page, base_steps = fmt.ppi, fmt.bits, fmt.mode, "a4", 21
+    if version == "v1":
+        v0 = load_layout(exp_folder, "v0")
+        base_ppi, base_bits, base_mode = v0.page.ppi, v0.file.bits, v0.file.mode
+        base_steps = len(v0.wedge_patches("A"))
+        size = (v0.page.width_mm, v0.page.height_mm)
+        base_page = next((k for k, wh in PAGE_SIZES_MM.items() if wh == size), "a4")
     spec = SheetSpec(
         experiment_id=manifest.id,
         created=day or date.today(),
         tool_version=__version__,
         version=version,
-        page=page,
-        ppi=ppi or fmt.ppi,
-        steps=steps,
-        bits=bits or fmt.bits,
-        mode=mode or fmt.mode,
+        page=page or base_page,
+        ppi=ppi or base_ppi,
+        steps=steps or base_steps,
+        bits=bits or base_bits,
+        mode=mode or base_mode,
+        profile_id=None if profile is None else profile.profile.id,
     )
-    photo_arr = read_photo_gray(photo) if photo is not None else None
+    photo_path = _sheet_photo(exp_folder, manifest, photo, version)
+    photo_arr = None
+    mono = None
+    if photo_path is not None:
+        try:
+            mono = read_mono(photo_path, weights=weights, max_pixels=max_pixels)
+        except (ImageReadError, ValueError) as exc:
+            raise ExperimentError(str(exc)) from exc
+        photo_arr = mono.positive(*mono.size)
+    lut = None if profile is None else profile.profile.correction()
     try:
-        sheet = build_sheet(spec, photo=photo_arr)
+        sheet = build_sheet(spec, lut=lut, photo=photo_arr)
     except ValueError as exc:
         raise ExperimentError(str(exc)) from exc
     out.mkdir(parents=True, exist_ok=True)
@@ -142,12 +210,24 @@ def generate_sheet(
     layout_path = out / spec.layout_name
     layout_path.write_text(layout.to_json(), encoding="utf-8")
 
-    record_file(manifest, exp_folder, tiff, "sheet", "2a")
-    record_file(manifest, exp_folder, layout_path, "layout", "2a")
-    if photo is not None:
-        manifest.notes.append(f"{spec.sheet_id}: foto di prova da {photo.name}")
-    cards = write_cards(exp_folder, manifest, layout, out, ("print",))
-    mark_step(manifest, "2a", spec.created)
+    step = "2a" if version == "v0" else "7a"
+    record_file(manifest, exp_folder, tiff, "sheet", step)
+    record_file(manifest, exp_folder, layout_path, "layout", step)
+    if photo_path is not None and mono is not None:
+        if version == "v0":
+            copy = _copy_photo(exp_folder, photo_path, out)
+            record_file(manifest, exp_folder, copy, "photo", step)
+        manifest.notes.append(
+            f"{spec.sheet_id}: foto di prova {photo_path.name} ({mono.color.profile})"
+        )
+        manifest.notes += [f"{spec.sheet_id}: {w}" for w in mono.color.warnings]
+    if profile is not None:
+        manifest.notes.append(
+            f"{spec.sheet_id}: curva del profilo {profile.profile.id} "
+            f"({profile.profile.status.value}, sha256 {profile.sha256[:12]})"
+        )
+    cards = write_cards(exp_folder, manifest, layout, out, ("print",), version)
+    mark_step(manifest, step, spec.created)
     save_manifest(exp_folder, manifest)
     return SheetOutputs(out, tiff, layout_path, cards, layout)
 
@@ -158,6 +238,7 @@ def write_cards(
     layout: SheetLayout,
     out: Path,
     kinds: tuple[CardKind, ...],
+    version: str = "v0",
 ) -> list[Path]:
     written: list[Path] = []
     for kind in kinds:
@@ -166,7 +247,10 @@ def write_cards(
         md.write_text(to_markdown(card), encoding="utf-8")
         pdf = out / f"labcard_{kind}.pdf"
         to_pdf(card, pdf)
-        step = "2b" if kind == "print" else "5"
+        if kind == "print":
+            step = "2b" if version == "v0" else "7b"
+        else:
+            step = "5" if version == "v0" else "9a"
         for path in (md, pdf):
             record_file(manifest, exp_folder, path, f"labcard-{kind}", step)
         written += [md, pdf]
@@ -177,7 +261,7 @@ def generate_labcard(exp_folder: Path, kind: CardKind, version: str = "v0") -> l
     manifest = load_manifest(exp_folder)
     layout = load_layout(exp_folder, version)
     out = exp_folder / SHEET_FOLDER[version]
-    written = write_cards(exp_folder, manifest, layout, out, (kind,))
+    written = write_cards(exp_folder, manifest, layout, out, (kind,), version)
     save_manifest(exp_folder, manifest)
     return written
 

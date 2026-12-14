@@ -1,0 +1,579 @@
+{
+  "$defs": {
+    "FileSpec": {
+      "additionalProperties": false,
+      "description": "How the TIFF was written.",
+      "properties": {
+        "bits": {
+          "default": 16,
+          "enum": [
+            8,
+            16
+          ],
+          "title": "Bits",
+          "type": "integer"
+        },
+        "dither": {
+          "default": "none",
+          "enum": [
+            "none",
+            "ordered-8x8"
+          ],
+          "title": "Dither",
+          "type": "string"
+        },
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Filename"
+        },
+        "mode": {
+          "default": "gray",
+          "enum": [
+            "gray",
+            "rgb"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "title": "FileSpec",
+      "type": "object"
+    },
+    "Geometry": {
+      "additionalProperties": false,
+      "properties": {
+        "box_mm": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Box Mm",
+          "type": "array"
+        },
+        "canvas_mm": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Canvas Mm",
+          "type": "array"
+        },
+        "canvas_px": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Canvas Px",
+          "type": "array"
+        },
+        "crop_px": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Crop Px",
+          "type": "array"
+        },
+        "effective_ppi": {
+          "exclusiveMinimum": 0,
+          "title": "Effective Ppi",
+          "type": "number"
+        },
+        "fit": {
+          "enum": [
+            "fit",
+            "fill"
+          ],
+          "title": "Fit",
+          "type": "string"
+        },
+        "image": {
+          "$ref": "#/$defs/Rect"
+        },
+        "image_px": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Image Px",
+          "type": "array"
+        },
+        "ppi": {
+          "exclusiveMinimum": 0,
+          "maximum": 2880,
+          "title": "Ppi",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ppi",
+        "box_mm",
+        "fit",
+        "crop_px",
+        "image",
+        "image_px",
+        "canvas_mm",
+        "canvas_px",
+        "effective_ppi"
+      ],
+      "title": "Geometry",
+      "type": "object"
+    },
+    "MonoConversion": {
+      "additionalProperties": false,
+      "description": "MATH §13: linear light → mixer → ``p = sRGB(Y)``.",
+      "properties": {
+        "color_model": {
+          "enum": [
+            "icc-matrix-trc",
+            "icc-gray-trc",
+            "srgb-assumed"
+          ],
+          "title": "Color Model",
+          "type": "string"
+        },
+        "profile": {
+          "title": "Profile",
+          "type": "string"
+        },
+        "weights": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Weights"
+        }
+      },
+      "required": [
+        "color_model",
+        "profile",
+        "weights"
+      ],
+      "title": "MonoConversion",
+      "type": "object"
+    },
+    "Patch": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index"
+        },
+        "kind": {
+          "enum": [
+            "wedge",
+            "ref_dmax",
+            "ref_ink",
+            "ref_paper",
+            "uniformity",
+            "blank_film",
+            "photo",
+            "control_strip"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "p": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P"
+        },
+        "p_written": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P Written"
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "tonal": {
+          "default": true,
+          "title": "Tonal",
+          "type": "boolean"
+        },
+        "wedge": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wedge"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "rect"
+      ],
+      "title": "Patch",
+      "type": "object"
+    },
+    "ProfileRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ProfileStatus"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "sha256",
+        "path"
+      ],
+      "title": "ProfileRef",
+      "type": "object"
+    },
+    "ProfileStatus": {
+      "enum": [
+        "draft",
+        "candidate",
+        "accepted",
+        "retired"
+      ],
+      "title": "ProfileStatus",
+      "type": "string"
+    },
+    "Rect": {
+      "additionalProperties": false,
+      "properties": {
+        "h_mm": {
+          "exclusiveMinimum": 0,
+          "title": "H Mm",
+          "type": "number"
+        },
+        "w_mm": {
+          "exclusiveMinimum": 0,
+          "title": "W Mm",
+          "type": "number"
+        },
+        "x_mm": {
+          "minimum": 0,
+          "title": "X Mm",
+          "type": "number"
+        },
+        "y_mm": {
+          "minimum": 0,
+          "title": "Y Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_mm",
+        "y_mm",
+        "w_mm",
+        "h_mm"
+      ],
+      "title": "Rect",
+      "type": "object"
+    },
+    "SourcePhoto": {
+      "additionalProperties": false,
+      "properties": {
+        "bits": {
+          "enum": [
+            8,
+            16
+          ],
+          "title": "Bits",
+          "type": "integer"
+        },
+        "channels": {
+          "enum": [
+            1,
+            3
+          ],
+          "title": "Channels",
+          "type": "integer"
+        },
+        "format": {
+          "enum": [
+            "TIFF",
+            "PNG",
+            "JPEG"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "orientation": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Orientation",
+          "type": "integer"
+        },
+        "ppi": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ppi"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "stored_px": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Stored Px",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "format",
+        "bits",
+        "channels",
+        "stored_px",
+        "orientation"
+      ],
+      "title": "SourcePhoto",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "control_strip": {
+      "items": {
+        "$ref": "#/$defs/Patch"
+      },
+      "title": "Control Strip",
+      "type": "array"
+    },
+    "convention": {
+      "const": "positive_before_inversion",
+      "default": "positive_before_inversion",
+      "title": "Convention",
+      "type": "string"
+    },
+    "created": {
+      "format": "date-time",
+      "title": "Created",
+      "type": "string"
+    },
+    "file": {
+      "$ref": "#/$defs/FileSpec"
+    },
+    "geometry": {
+      "$ref": "#/$defs/Geometry"
+    },
+    "mirrored": {
+      "const": true,
+      "default": true,
+      "title": "Mirrored",
+      "type": "boolean"
+    },
+    "mono": {
+      "$ref": "#/$defs/MonoConversion"
+    },
+    "negative_id": {
+      "minLength": 1,
+      "title": "Negative Id",
+      "type": "string"
+    },
+    "printed_date": {
+      "format": "date",
+      "title": "Printed Date",
+      "type": "string"
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProfileRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema": {
+      "const": "printlab.negative/1",
+      "default": "printlab.negative/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/SourcePhoto"
+    },
+    "tiff_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tiff Sha256"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "negative_id",
+    "created",
+    "printed_date",
+    "tool_version",
+    "source",
+    "mono",
+    "geometry",
+    "profile",
+    "file"
+  ],
+  "title": "NegativeManifest",
+  "type": "object"
+}

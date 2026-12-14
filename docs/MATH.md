@@ -387,3 +387,44 @@ dove `h` è la stessa `c` riscritta nella convenzione d'ingresso di QTR (quale v
 ### 12.3 Pt/Pd e sovrastampa
 
 Stessa matematica con `space = luma` o `lstar` e profili separati. Per la sovrastampa cianotipia-su-palladio servono due curve con lo stesso registro geometrico (spec 05, Layer Lab).
+
+---
+
+## 13. Dalla foto al positivo, dal positivo al negativo (M5)
+
+### 13.1 Interpretare i numeri del file
+
+Un pixel della foto è una terna di codici `v = (v_r, v_g, v_b)` in `[0, 1]` (o un solo `v` in scala di grigi). Per sapere quanta luce rappresentano serve il **profilo colore** del file:
+
+- **profilo ICC matrice/TRC** (sRGB, Adobe RGB, Display P3, ProPhoto, Gray Gamma): ogni canale ha una curva di tono `TRC_k` e un colorante `(X_k, Y_k, Z_k)` in D50. La luce lineare del canale è `ℓ_k = TRC_k(v_k)`; le curve sono di tipo `curv` (identità, gamma `v^γ`, tabella interpolata linearmente) o `para` (funzioni 0–4 della specifica ICC.1:2010, tabella 68);
+- **nessun profilo**: si assume sRGB, `ℓ = sRGB⁻¹(v)` con la formula IEC 61966-2-1 (sotto), e lo si annota nel manifest;
+- profili basati su tabelle (`A2B0` senza matrice), spazi CMYK o Lab: rifiutati, con l'invito a convertire la foto nell'editor.
+
+### 13.2 Mixer monocromatico
+
+```
+Y = w_r ℓ_r + w_g ℓ_g + w_b ℓ_b          w_k ≥ 0,  w_r + w_g + w_b = 1
+```
+
+I pesi si normalizzano a somma 1, così il bianco resta bianco e ogni grigio neutro (`ℓ_r = ℓ_g = ℓ_b`) resta identico qualunque siano i pesi. Default: la luminanza, cioè la riga `Y` dei coloranti del profilo (per sRGB senza profilo: Rec.709, `0,2126 · 0,7152 · 0,0722`). Pesi diversi agiscono sui canali lineari **della foto** (sui suoi primari) e imitano i filtri colorati del bianco e nero: `1,0,0` schiarisce i rossi e scurisce il cielo.
+
+### 13.3 Codifica del positivo
+
+```
+p = sRGB(Y) = 12,92 Y                    se Y ≤ 0,0031308
+            = 1,055 Y^(1/2,4) − 0,055    altrimenti
+```
+
+Il positivo è la luminanza codificata con la curva sRGB: per un file sRGB un grigio neutro mantiene esattamente il suo valore (`p = v`), e i passi di `p` sono vicini a passi uguali di chiarezza percepita (come `L*`). La curva di correzione tratta `p` come "il tono che la stampa deve avere, misurato come nella calibrazione": con l'obiettivo lineare, il gradino `p` della scala deve dare `y = p` nello spazio di misura (§3.3–3.4).
+
+### 13.4 Ricampionamento
+
+Il ritaglio e il cambio di dimensione si fanno su `Y` (luce lineare), poi si codifica: rimpicciolendo, media sull'area (`INTER_AREA`), che conserva la luce media di trame fini; ingrandendo, bicubica con taglio a `[0, 1]`. Le stesse regole valgono per la foto di prova del foglio di calibrazione, così foto di prova e negativo della stessa foto coincidono. La **risoluzione effettiva** è `ppi_eff = larghezza_ritaglio_px × ppi / larghezza_immagine_px`; sotto `ppi / 2` il manifest avverte che la foto viene ingrandita più di 2×.
+
+### 13.5 Il negativo
+
+- **Dimensione fisica**: il riquadro richiesto `B_w × B_h` mm. Con `fit` (default) la foto intera vi entra, `s = min(B_w / W, B_h / H)` mm per pixel della foto; con `fill` (`--crop`) l'immagine è esattamente `B_w × B_h` e la foto si ritaglia al centro alla stessa proporzione. Ogni lato in pixel è `round(mm / 25,4 × ppi)` (§1.4), e l'immagine parte da un pixel intero: le sue dimensioni fisiche reali sono `px / ppi × 25,4` e sono scritte nel manifest.
+- **Tela**: margini di 10 mm a `p = 1` (bianco carta: inchiostro pieno sulla pellicola), allargati se striscia o etichetta sono più larghe dell'immagine.
+- **Striscia di controllo**: 11 gradini `p_i = round(255 · i/10)/255`, **tonali**: ricevono la curva come la foto. Con la catena per cui la curva è stata fatta, il gradino `i` stampato deve misurare `g(p_i)`: confrontata con quella della stampa precedente, la striscia mostra subito se la catena è cambiata.
+- **Etichetta** (nome della foto, profilo e stato, dimensioni, ppi, bit, data, hash breve della foto) e cornice della striscia: `p = 0` o `p = 1`, mai curva (§2.2).
+- Poi la pipeline di §1: `p → c(p)` sulle zone tonali `→ n = 1 − p' →` specchio `→` 16 bit.

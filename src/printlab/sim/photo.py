@@ -12,6 +12,8 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from printlab.core.color import REC709, mix_to_luminance, positive_from_luminance, srgb_to_linear
+
 F32 = NDArray[np.float32]
 
 SEED: Final = 20261213
@@ -112,5 +114,6 @@ def sample_photo(width: int = DEFAULT_SIZE[0], height: int = DEFAULT_SIZE[1]) ->
 
 
 def to_gray(rgb: F32) -> F32:
-    """Rec.709 weights on the encoded values (the provisional conversion of the sheet)."""
-    return (rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)).astype(np.float32)
+    """The positive of the (sRGB-encoded) sample photo with the default mixer (MATH §13)."""
+    y = mix_to_luminance(srgb_to_linear(rgb), REC709)
+    return positive_from_luminance(y).astype(np.float32)
