@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final, Literal
 
-import cv2
 import numpy as np
 from numpy.typing import NDArray
 
@@ -18,6 +17,7 @@ from printlab.core.tonal import Lut
 from printlab.core.units import wedge_codes
 from printlab.io.hashing import sha256_bytes
 from printlab.model.layout import FileSpec, Marker, Page, Patch, Rect, SheetLayout
+from printlab.negative.mono import resample_positive
 from printlab.negative.pipeline import render_file
 from printlab.targets.canvas import Canvas
 from printlab.targets.markers import (
@@ -263,8 +263,7 @@ def _draw_ruler_v(c: Canvas, x_right: float, y: float, length: float = 100.0) ->
 
 def _resample(photo: NDArray[np.float32], c: Canvas, rect: Rect) -> NDArray[np.float32]:
     y0, y1, x0, x1 = c.box(rect)
-    out = cv2.resize(photo, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
-    return np.clip(out, 0, 1).astype(np.float32)
+    return resample_positive(photo, x1 - x0, y1 - y0)  # in linear light (MATH §13.4)
 
 
 def render_positive(

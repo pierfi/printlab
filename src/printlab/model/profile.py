@@ -167,6 +167,10 @@ class Profile(PrintlabModel):
                 raise ValueError(f"data point {d.i}{d.wedge or ''}: p differs from wedge.p_codes")
         return self
 
+    def correction(self) -> Lut:
+        """The curve to apply to a positive: the composed one for refined profiles (MATH §8)."""
+        return (self.lut_composed or self.lut).to_lut()
+
     def _wedge_labels(self) -> tuple[Literal["A", "B"] | None, ...]:
         return ("A", "B") if self.wedge.dual else (None,)
 

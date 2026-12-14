@@ -157,11 +157,49 @@ RootOption = Annotated[
 ]
 
 
+def _weights(text: str | None) -> tuple[float, float, float] | None:
+    if text is None:
+        return None
+    r, g, b = _numbers(text, 3, "--weights")
+    return (r, g, b)
+
+
+def _max_pixels(value: int | None) -> int:
+    from printlab.config import max_input_pixels
+
+    try:
+        return max_input_pixels(value)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+
+WeightsOption = Annotated[
+    str | None,
+    typer.Option(
+        help="Pesi del mixer monocromatico 'r,g,b' sui canali lineari (default: luminanza). "
+        "Es. '1,0,0' come un filtro rosso."
+    ),
+]
+MaxPixelsOption = Annotated[
+    int | None,
+    typer.Option(help="Pixel massimi della foto (default: $PRINTLAB_MAX_PIXELS o 250 milioni)."),
+]
+
+
 @app.command()
 def sheet(
     experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
     photo: Annotated[
-        Path | None, typer.Option(help="Foto di prova (non corretta) da inserire nel foglio.")
+        Path | None,
+        typer.Option(help="Foto di prova da inserire nel foglio (v1: default la stessa del v0)."),
+    ] = None,
+    profile: Annotated[
+        str | None,
+        typer.Option(
+            help="Passo 7a: id (es. cal-01-v0) o percorso del profilo. Genera il foglio v1 con "
+            "scala e foto corrette."
+        ),
     ] = None,
     ppi: Annotated[
         int | None, typer.Option(help="Risoluzione del file (default: dal manifest, 360).")
@@ -172,8 +210,12 @@ def sheet(
     mode: Annotated[
         ModeChoice | None, typer.Option(help="gray o rgb (default: dal manifest, gray).")
     ] = None,
-    page: Annotated[str, typer.Option(help="Formato della pagina.")] = "a4",
-    steps: Annotated[int, typer.Option(help="Gradini per scala (11, 21, 31, 51).")] = 21,
+    page: Annotated[str | None, typer.Option(help="Formato della pagina (default a4).")] = None,
+    steps: Annotated[
+        int | None, typer.Option(help="Gradini per scala (11, 21, 31, 51; default 21).")
+    ] = None,
+    weights: WeightsOption = None,
+    max_pixels: MaxPixelsOption = None,
     on: Annotated[
         datetime | None,
         typer.Option("--date", formats=["%Y-%m-%d"], help="Data stampata sul foglio (AAAA-MM-GG)."),
@@ -181,20 +223,31 @@ def sheet(
     force: Annotated[bool, typer.Option(help="Rigenera un foglio già esistente.")] = False,
     root: RootOption = None,
 ) -> None:
-    """Passo 2a: foglio di calibrazione v0 (TIFF invertito e specchiato, layout, scheda)."""
+    """Passo 2a: foglio di calibrazione v0 (TIFF invertito e specchiato, layout, scheda).
+    Con --profile, passo 7a: foglio v1 con la curva applicata a scala e foto."""
+    from printlab.profiles import ProfileError, find_profile
+
     folder = _experiment(experiment_id, root)
-    if photo is not None and not photo.is_file():
-        typer.echo(f"Foto non trovata: {photo}", err=True)
-        raise typer.Exit(code=1)
+    loaded = None
+    if profile is not None:
+        try:
+            loaded = find_profile(profile, experiments=experiments_root(root), prefer=folder)
+        except ProfileError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(code=1) from exc
     try:
         out = generate_sheet(
             folder,
+            version="v0" if loaded is None else "v1",
             photo=photo,
+            profile=loaded,
             ppi=ppi,
             bits=None if bits is None else int(bits.value),  # type: ignore[arg-type]
             mode=None if mode is None else mode.value,
             page=page,
             steps=steps,
+            weights=_weights(weights),
+            max_pixels=_max_pixels(max_pixels),
             day=None if on is None else on.date(),
             force=force,
         )
@@ -207,12 +260,100 @@ def sheet(
         f"  {lay.page.width_mm:g} × {lay.page.height_mm:g} mm a {lay.page.ppi} ppi, "
         f"{lay.file.bits} bit {lay.file.mode}, sha256 {lay.tiff_sha256}"
     )
+    if loaded is not None:
+        typer.echo(f"  curva del profilo {loaded.profile.id} ({loaded.profile.status.value})")
     typer.echo(f"Layout: {out.layout}")
     for card in out.cards:
         typer.echo(f"Scheda: {card}")
     typer.echo(
         "Valori provvisori finché il laboratorio non risponde (R-08): ppi, bit, modo, formato."
     )
+
+
+@app.command()
+def negative(
+    photo: Annotated[Path, typer.Argument(help="Foto (TIFF, PNG o JPEG): non viene modificata.")],
+    size_cm: Annotated[
+        tuple[float, float],
+        typer.Option(help="Larghezza e altezza dell'immagine stampata in cm, es. 13 18."),
+    ],
+    profile: Annotated[
+        str | None, typer.Option(help="Id (es. cal-01-v1) o percorso del profilo.")
+    ] = None,
+    no_curve: Annotated[
+        bool, typer.Option(help="Negativo di prova senza curva (al posto di --profile).")
+    ] = False,
+    crop: Annotated[
+        bool,
+        typer.Option(
+            help="Riempie il riquadro tagliando la foto (default: la foto intera dentro il "
+            "riquadro)."
+        ),
+    ] = False,
+    ppi: Annotated[int, typer.Option(help="Risoluzione del file.")] = 360,
+    bits: Annotated[BitsChoice, typer.Option(help="Bit del file.")] = BitsChoice.b16,
+    mode: Annotated[ModeChoice, typer.Option(help="gray o rgb.")] = ModeChoice.gray,
+    weights: WeightsOption = None,
+    max_pixels: MaxPixelsOption = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            help="Cartella di uscita (default: $PRINTLAB_NEGATIVES o ~/printlab-data/negatives)."
+        ),
+    ] = None,
+    on: Annotated[
+        datetime | None,
+        typer.Option("--date", formats=["%Y-%m-%d"], help="Data stampata sull'etichetta."),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rigenera un negativo già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Negativo di una foto, pronto per il laboratorio: curva, inversione, specchio, misura
+    fisica, striscia di controllo ed etichetta; con il suo manifest."""
+    from printlab.config import negatives_root
+    from printlab.negative.make import NegativeError, make_negative
+    from printlab.profiles import ProfileError, find_profile
+
+    if (profile is None) == (not no_curve):
+        typer.echo("Indica --profile oppure --no-curve (uno dei due).", err=True)
+        raise typer.Exit(code=2)
+    loaded = None
+    if profile is not None:
+        try:
+            loaded = find_profile(profile, experiments=experiments_root(root))
+        except ProfileError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(code=1) from exc
+    try:
+        res = make_negative(
+            photo,
+            out_dir=negatives_root(out),
+            box_mm=(size_cm[0] * 10, size_cm[1] * 10),
+            profile=loaded,
+            fit="fill" if crop else "fit",
+            ppi=ppi,
+            bits=int(bits.value),  # type: ignore[arg-type]
+            mode=mode.value,
+            weights=_weights(weights),
+            max_pixels=_max_pixels(max_pixels),
+            day=None if on is None else on.date(),
+            force=force,
+        )
+    except NegativeError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    m = res.manifest
+    g = m.geometry
+    typer.echo(f"Negativo: {res.tiff}")
+    typer.echo(
+        f"  immagine {g.image.w_mm:.1f} × {g.image.h_mm:.1f} mm "
+        f"({g.image_px[0]} × {g.image_px[1]} px), pellicola {g.canvas_mm[0]:.1f} × "
+        f"{g.canvas_mm[1]:.1f} mm a {g.ppi} ppi, {m.file.bits} bit {m.file.mode}"
+    )
+    typer.echo(f"  colore: {m.mono.profile}; {g.effective_ppi:.0f} ppi effettivi della foto")
+    typer.echo(f"Manifest: {res.manifest_path}")
+    for w in m.warnings:
+        typer.echo(f"Attenzione: {w}")
 
 
 @app.command()

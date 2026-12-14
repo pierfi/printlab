@@ -25,3 +25,38 @@ def experiments_root(override: Path | None = None) -> Path:
     if env:
         return Path(env).expanduser()
     return (DEFAULT_DATA_DIR / "experiments").expanduser()
+
+
+NEGATIVES_ENV = "PRINTLAB_NEGATIVES"
+MAX_PIXELS_ENV = "PRINTLAB_MAX_PIXELS"
+
+
+def negatives_root(override: Path | None = None) -> Path:
+    """Where negatives are written: explicit override, then ``$PRINTLAB_NEGATIVES``, then
+    ``~/printlab-data/negatives``."""
+    if override is not None:
+        return override.expanduser()
+    env = os.environ.get(NEGATIVES_ENV)
+    if env:
+        return Path(env).expanduser()
+    return (DEFAULT_DATA_DIR / "negatives").expanduser()
+
+
+def max_input_pixels(override: int | None = None) -> int:
+    """Largest input photo accepted (R-16): option, then ``$PRINTLAB_MAX_PIXELS``, then the
+    default of :data:`printlab.io.images.MAX_INPUT_PIXELS`."""
+    from printlab.io.images import MAX_INPUT_PIXELS
+
+    if override is not None:
+        value = override
+    else:
+        env = os.environ.get(MAX_PIXELS_ENV)
+        try:
+            value = int(env) if env else MAX_INPUT_PIXELS
+        except ValueError as exc:
+            raise ValueError(
+                f"${MAX_PIXELS_ENV} deve essere un numero intero, non '{env}'"
+            ) from exc
+    if value <= 0:
+        raise ValueError("il limite di pixel deve essere positivo")
+    return value

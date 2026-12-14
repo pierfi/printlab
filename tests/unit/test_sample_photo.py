@@ -7,7 +7,8 @@ import pytest
 from typer.testing import CliRunner
 
 from printlab.cli import app
-from printlab.io.images import read_photo_gray, read_scan
+from printlab.io.images import read_scan
+from printlab.negative.mono import read_mono
 from printlab.sim.photo import sample_photo, to_gray
 
 
@@ -56,6 +57,6 @@ def test_cli_writes_a_16_bit_rgb_tiff(tmp_path: Path) -> None:
     assert sc.data.shape == (250, 200, 3)
     assert sc.bits == 16
     assert sc.info.ppi == pytest.approx((300, 300))
-    assert read_photo_gray(out).shape == (250, 200)  # usable as the sheet's test photo
+    assert read_mono(out).size == (200, 250)  # usable as the sheet's test photo
     again = runner.invoke(app, ["sample-photo", str(out)])
     assert again.exit_code == 1

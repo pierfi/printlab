@@ -8,7 +8,7 @@ import tifffile
 from PIL import Image
 
 from printlab.io.hashing import sha256_bytes, sha256_file
-from printlab.io.images import read_photo_gray, read_scan, read_tiff, tiff_info, write_tiff
+from printlab.io.images import read_scan, read_tiff, tiff_info, write_tiff
 
 RAMP16 = (np.arange(64 * 128, dtype=np.uint32) * 8 % 65536).astype(np.uint16).reshape(64, 128)
 
@@ -49,27 +49,6 @@ def test_rgb16_and_8bit(tmp_path: Path) -> None:
 def test_write_rejects_unsupported(tmp_path: Path, bad: np.ndarray) -> None:
     with pytest.raises((TypeError, ValueError)):
         write_tiff(tmp_path / "x.tif", bad, 360)  # type: ignore[arg-type]
-
-
-def test_read_photo_gray_formats(tmp_path: Path) -> None:
-    rgb8 = np.zeros((10, 20, 3), np.uint8)
-    rgb8[..., 1] = 255  # pure green
-    Image.fromarray(rgb8).save(tmp_path / "p.png")
-    g = read_photo_gray(tmp_path / "p.png")
-    assert g.dtype == np.float32
-    assert g.shape == (10, 20)
-    assert np.allclose(g, 0.7152, atol=1e-6)
-    tifffile.imwrite(tmp_path / "p.tif", np.dstack([RAMP16] * 3), photometric="rgb")
-    g16 = read_photo_gray(tmp_path / "p.tif")
-    assert np.allclose(g16, RAMP16 / 65535, atol=1e-6)  # 16 bit kept, not truncated
-
-
-def test_read_photo_applies_exif_orientation(tmp_path: Path) -> None:
-    img = Image.fromarray(np.zeros((10, 20), np.uint8))
-    exif = Image.Exif()
-    exif[0x0112] = 6  # rotate 90° CW on display
-    img.save(tmp_path / "r.jpg", exif=exif)
-    assert read_photo_gray(tmp_path / "r.jpg").shape == (20, 10)
 
 
 def test_hashing(tmp_path: Path) -> None:
