@@ -122,7 +122,7 @@ PHOTO_SUFFIXES: Final = {
     ".jpeg": "JPEG",
 }
 ORIENTATION_TAG: Final = 274
-"""TIFF and EXIF tag of the orientation (codes 1–8)."""
+"""TIFF and EXIF tag of the orientation (codes 1-8)."""
 
 
 def orient[T: np.generic](data: NDArray[T], code: int) -> NDArray[T]:

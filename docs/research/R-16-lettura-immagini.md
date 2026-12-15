@@ -1,4 +1,4 @@
-# R-16 — Lettura sicura delle immagini e RAW
+# R-16 - Lettura sicura delle immagini e RAW
 
 Stato: chiusa (RAW rinviato, vedi decisione) · 14/12/2026 · M5
 
@@ -20,7 +20,7 @@ Teoria: [`docs/teoria/09-negativi.md`](../teoria/09-negativi.md). Formule: MATH 
 - **16 bit**: Pillow legge il grigio a 16 bit (TIFF e PNG, modo `I;16`) ma **tronca a 8 bit l'RGB a 16 bit**, sia TIFF (R-09) sia PNG, senza errori. `tifffile` (TIFF) e `cv2.imdecode(..., IMREAD_UNCHANGED)` (PNG) lo mantengono intatto.
 - **Orientamento**: `tifffile` restituisce i pixel come salvati e ignora il tag 274; Pillow lo applica solo con `ImageOps.exif_transpose`. Gli 8 codici si riproducono con operazioni di NumPy; il test le confronta con `exif_transpose` su tutti e 8.
 - **ICC**: il profilo è nei byte del tag TIFF 34675 (`InterColorProfile`) o in `im.info["icc_profile"]`. Pillow (`ImageCms`, littlecms) converte solo immagini a 8 bit: non basta per i TIFF a 16 bit.
-- I profili da display più usati (sRGB, Adobe RGB, Display P3, ProPhoto, Gray Gamma) sono **matrice/TRC** (ICC.1:2010 §F.2–F.3): coloranti `rXYZ gXYZ bXYZ` e curve `rTRC gTRC bTRC` (`kTRC` per il grigio), di tipo `curv` o `para`. Il profilo sRGB interno di littlecms è v4 con curve `para` di tipo 3.
+- I profili da display più usati (sRGB, Adobe RGB, Display P3, ProPhoto, Gray Gamma) sono **matrice/TRC** (ICC.1:2010 §F.2-F.3): coloranti `rXYZ gXYZ bXYZ` e curve `rTRC gTRC bTRC` (`kTRC` per il grigio), di tipo `curv` o `para`. Il profilo sRGB interno di littlecms è v4 con curve `para` di tipo 3.
 - Un lettore minimo di questi tag (≈ 200 righe) coincide con littlecms entro un passo di `L*` a 8 bit su colori casuali, per curve gamma, tabella e parametriche, RGB e grigio (`tests/unit/test_icc.py`, profili costruiti byte per byte nel test).
 - `rawpy` non è installato e non ha dati di prova liberi nel repository.
 

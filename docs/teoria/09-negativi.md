@@ -52,4 +52,4 @@ L'etichetta (foto, profilo e stato, dimensioni, ppi, data, hash breve della foto
 
 ## Il manifest del negativo
 
-Accanto al TIFF c'è un `.negative.json` che rende il negativo riproducibile: hash della foto e del profilo, come sono stati interpretati i colori (profilo e pesi), ritaglio, dimensioni in pixel e in mm, ppi effettivi, valori della striscia prima e dopo la curva, avvisi. Un negativo fatto con un profilo in **bozza** lo dice nell'etichetta e nel manifest: la curva non è ancora stata verificata da una stampa (passi 7–9).
+Accanto al TIFF c'è un `.negative.json` che rende il negativo riproducibile: hash della foto e del profilo, come sono stati interpretati i colori (profilo e pesi), ritaglio, dimensioni in pixel e in mm, ppi effettivi, valori della striscia prima e dopo la curva, avvisi. Un negativo fatto con un profilo in **bozza** lo dice nell'etichetta e nel manifest: la curva non è ancora stata verificata da una stampa (passi 7-9).

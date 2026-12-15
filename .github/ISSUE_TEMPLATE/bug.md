@@ -13,7 +13,7 @@ labels: bug
 
 ## Come riprodurlo
 
-<!-- Comando, seed e profilo/parametri. Solo dati sintetici: niente foto o scansioni reali di Piero. -->
+<!-- Comando, seed e profilo/parametri. Solo dati sintetici: niente foto o scansioni reali dell'utente. -->
 
 ```bash
 uv run ...

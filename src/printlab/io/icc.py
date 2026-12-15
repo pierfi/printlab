@@ -51,7 +51,7 @@ class ToneCurve:
 
 
 def _parametric(x: FloatArray, function: int, p: tuple[float, ...]) -> FloatArray:
-    """ICC.1:2010 Table 68, types 0–4."""
+    """ICC.1:2010 Table 68, types 0-4."""
     g = p[0]
     if function == 0:
         return np.asarray(x**g)

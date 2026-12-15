@@ -2,7 +2,7 @@
 proposta: "NNNN"
 titolo: Titolo breve
 stato: bozza   # bozza | in revisione | accettata | respinta | ritirata | attuata
-autore: Piero | claude.ai | ChatGPT | esterno
+autore: l'utente | claude.ai | ChatGPT | esterno
 data: AAAA-MM-GG
 esito: ""      # se accettata: milestone Mn, ADR-NNN o R-xx
 ---

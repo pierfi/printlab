@@ -586,7 +586,7 @@ def fit_profile(
     force: bool = False,
 ) -> FitOutputs:
     """Step 6, second half: from ``measurements.json`` to a draft profile and the HTML report
-    (MATH §3.4–§7, diagnoses of §5.3–§5.4)."""
+    (MATH §3.4-§7, diagnoses of §5.3-§5.4)."""
     manifest = load_manifest(exp_folder)
     if version_index(version) != 0:
         raise ExperimentError(

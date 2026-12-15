@@ -280,7 +280,7 @@
     },
     "FileFormat": {
       "additionalProperties": false,
-      "description": "Format of the files delivered to the lab (defaults: PLAN §11, D1–D2).",
+      "description": "Format of the files delivered to the lab (defaults: PLAN §11, D1-D2).",
       "properties": {
         "bits": {
           "default": 16,

@@ -52,7 +52,7 @@ Sugli stessi dati le curve di printlab e di CyanoLUT invertono la stessa catena 
 
 ## Il profilo resta una bozza
 
-Una curva calcolata da una sola scala è una **previsione**: "se la catena resta identica, la scala corretta uscirà così". Il report mostra l'errore previsto (vicino a zero per costruzione) accanto a quello misurato oggi. Solo la stampa di verifica (passi 7–9) misura l'errore vero, che include tutto ciò che varia da una stampa all'altra: è lì che il profilo passa da `draft` a `accepted`.
+Una curva calcolata da una sola scala è una **previsione**: "se la catena resta identica, la scala corretta uscirà così". Il report mostra l'errore previsto (vicino a zero per costruzione) accanto a quello misurato oggi. Solo la stampa di verifica (passi 7-9) misura l'errore vero, che include tutto ciò che varia da una stampa all'altra: è lì che il profilo passa da `draft` a `accepted`.
 
 ## Nel codice
 

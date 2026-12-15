@@ -1,4 +1,4 @@
-# R-01 — Studio di CyanoLUT
+# R-01 - Studio di CyanoLUT
 
 Stato: **chiusa** · 13/12/2026 · M4
 
@@ -8,11 +8,11 @@ Fonte: [github.com/alareta/CyanoLUT](https://github.com/alareta/CyanoLUT), commi
 
 1. **Finestra di misura.** L'utente clicca primo e ultimo gradino di ogni colonna; i centri intermedi sono interpolati. Su ogni centro una finestra rettangolare proporzionale alla patch (cursore "finestra", in %); valore = **mediana** dei pixel del canale scelto (`r`, `g`, `b` o luma con pesi Rec.601 0,299/0,587/0,114). Si misura sul canvas del browser, quindi a **8 bit**, anche se il file è a 16.
 2. **Normalizzazione.** Nessun riferimento separato: `D = −log₁₀(max(v/255; 0,002))`, poi `D − D_min` sugli stessi gradini. Bianco e Dmax sono gli estremi della scala stessa: un cartoncino dimenticato, una pellicola che non blocca o un'ombra non si vedono.
-3. **PAVA e PCHIP.** PAVA pesato con pesi dalla pendenza locale: `w = 0,35 + 0,65·√(|D_{i+1} − D_{i−1}| / max)`. I gradini piatti pesano meno, in modo euristico (in printlab il peso viene dal rumore, MATH §3.2). Opzionale un prefiltro `[¼ ½ ¼]`. PCHIP Fritsch–Carlson con media armonica pesata; le derivate agli estremi sono le secanti, non la formula a tre punti di SciPy. Curva campionata su 256 punti.
-4. **Inversa.** LUT a 256 voci intere (0–255): obiettivo `D_target = D_max · k/255`, cioè **densità lineare nel valore del negativo**. Nei plateau restituisce il **centro** del tratto piatto (printlab lo attraversa con un salto, MATH §7.1). Opzione "inverti senso": `255 − lut[255 − k]`.
+3. **PAVA e PCHIP.** PAVA pesato con pesi dalla pendenza locale: `w = 0,35 + 0,65·√(|D_{i+1} − D_{i−1}| / max)`. I gradini piatti pesano meno, in modo euristico (in printlab il peso viene dal rumore, MATH §3.2). Opzionale un prefiltro `[¼ ½ ¼]`. PCHIP Fritsch-Carlson con media armonica pesata; le derivate agli estremi sono le secanti, non la formula a tre punti di SciPy. Curva campionata su 256 punti.
+4. **Inversa.** LUT a 256 voci intere (0-255): obiettivo `D_target = D_max · k/255`, cioè **densità lineare nel valore del negativo**. Nei plateau restituisce il **centro** del tratto piatto (printlab lo attraversa con un salto, MATH §7.1). Opzione "inverti senso": `255 − lut[255 − k]`.
 5. **Esportazioni.**
    - `.acv`: versione 4, una curva, **16 punti** `(output, input)` uint16 big-endian presi dalla LUT.
-   - `.cube`: `LUT_1D_SIZE 256`, dominio 0–1, la stessa LUT ripetuta sui tre canali.
+   - `.cube`: `LUT_1D_SIZE 256`, dominio 0-1, la stessa LUT ripetuta sui tre canali.
    - `.csv`: misure e LUT.
 
    La LUT si applica al **negativo** in scala di grigi (printlab: al positivo, prima dell'inversione; MATH §1). Utile per R2, M7.
@@ -26,9 +26,9 @@ Stampando entrambe le correzioni attraverso la stessa risposta stimata:
 
 | Scenario | Curva | errore medio da `y = p` | errore medio da `D = D_max(1 − p)` | max differenza tra le curve |
 |---|---|---|---|---|
-| ideal | printlab | 0,000 | 0,034 | — |
+| ideal | printlab | 0,000 | 0,034 | - |
 | ideal | CyanoLUT | 0,079 | 0,001 | 0,094 |
-| plateau-blue | printlab | 0,000 | 0,034 | — |
+| plateau-blue | printlab | 0,000 | 0,034 | - |
 | plateau-blue | CyanoLUT | 0,080 | 0,001 | 0,054 |
 
 Ciascuno strumento raggiunge il **proprio** obiettivo. Quindi stimano la stessa catena allo stesso modo, e la differenza viene solo da cosa chiamano "lineare". Con l'obiettivo di CyanoLUT i mezzitoni escono più scuri: `y ≈ 0,38` a `p = 0,5`.

@@ -21,12 +21,12 @@ Ogni marker restituisce l'ID e i 4 angoli in un ordine noto (in alto a sinistra,
 Nella cianotipia il "nero" è blu e nel canale rosso, con una stampa debole, carta e blu possono distare solo una cinquantina di livelli su 255. Il contatto e la carta da acquerello ammorbidiscono i bordi, e la scansione aggiunge rumore. Con la costante di soglia di default (7) il rilevamento fallisce. Tre accorgimenti lo rendono robusto (R-03):
 
 - un **filtro gaussiano** di circa 0,085 mm (2 px a 600 dpi) toglie il rumore pixel per pixel senza toccare le celle, che misurano 3,3 mm;
-- uno **stiramento del contrasto** ai percentili 0,5–99,5 % riporta carta e blu agli estremi;
+- uno **stiramento del contrasto** ai percentili 0,5-99,5 % riporta carta e blu agli estremi;
 - **costante di soglia 3**, adatta a bordi a basso contrasto.
 
 ### Specchio
 
-L'immagine speculare di un marker ArUco in generale **non** è un marker valido: specchiare inverte l'ordine dei bit in modo non riducibile a una rotazione. Per gli ID 0–3 di `DICT_4X4_50` l'immagine speculare non viene decodificata come nessun codice del dizionario. Questo permette di riconoscere la pellicola appoggiata dal lato sbagliato: la stampa esce specchiata, i marker non si leggono direttamente ma si leggono tutti sull'immagine ribaltata.
+L'immagine speculare di un marker ArUco in generale **non** è un marker valido: specchiare inverte l'ordine dei bit in modo non riducibile a una rotazione. Per gli ID 0-3 di `DICT_4X4_50` l'immagine speculare non viene decodificata come nessun codice del dizionario. Questo permette di riconoscere la pellicola appoggiata dal lato sbagliato: la stampa esce specchiata, i marker non si leggono direttamente ma si leggono tutti sull'immagine ribaltata.
 
 Non vale per tutti i codici: 8, 9, 17 e 47 sono **simmetrici**, e il loro specchio si legge come il codice stesso. Per questo il tool non li usa mai. Ogni versione del foglio ha quattro ID propri (v0: 0-3, v1: 4-7, v2: 10-13, ..., ADR-002): una scansione della stampa sbagliata si riconosce subito, perché i marker trovati appartengono a un altro foglio. Un test controlla tutti i 50 codici del dizionario.
 

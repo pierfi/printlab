@@ -1,4 +1,4 @@
-# R-14 — Uniformità di esposizione e scala doppia
+# R-14 - Uniformità di esposizione e scala doppia
 
 Stato: chiusa per la geometria (M2) e per la stima (M4); soglia da confermare sulla prima stampa reale · 13/12/2026 · M2, M4
 

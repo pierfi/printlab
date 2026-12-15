@@ -1,4 +1,4 @@
-# R-15 — Font ed etichette
+# R-15 - Font ed etichette
 
 Stato: chiusa · 13/12/2026 · M2
 

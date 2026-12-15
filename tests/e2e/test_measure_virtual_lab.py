@@ -53,7 +53,7 @@ def wedge_errors(result, params: ScanParams) -> np.ndarray:  # type: ignore[no-u
 @pytest.mark.slow
 def test_acceptance_200_simulated_scans(sheet, tone) -> None:  # type: ignore[no-untyped-def]
     """PLAN M3: rotation ±5°, scale ±10 %, slight perspective, noise, grain, dust, gamma
-    1.8–2.4 → success ≥ 99 %, mean value error < 0.005."""
+    1.8-2.4 → success ≥ 99 %, mean value error < 0.005."""
     rng = np.random.default_rng(2026)
     ok, errors = 0, []
     for _ in range(200):

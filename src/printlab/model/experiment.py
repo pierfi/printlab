@@ -37,7 +37,7 @@ class FileRecord(PrintlabModel):
 
 
 def default_steps() -> list[Step]:
-    """Steps 1–9b of phase 1 (docs/lab-workflow.md)."""
+    """Steps 1-9b of phase 1 (docs/lab-workflow.md)."""
     rows: list[tuple[str, Actor, str]] = [
         ("1", "piero", "Fissa la catena"),
         ("2a", "tool", "Genera il foglio di calibrazione"),

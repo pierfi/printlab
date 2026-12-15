@@ -1,8 +1,8 @@
-# Print Lab — Matematica e convenzioni
+# Print Lab - Matematica e convenzioni
 
 > Documento di riferimento per l'implementazione. Ogni formula qui ha un test corrispondente (vedi `PLAN.md`, §8).
 > Se cambi una formula nel codice, aggiorna questo file nello stesso commit.
-> Il prototipo `docs/prototypes/math_check.py` verifica numericamente i punti 5–8.
+> Il prototipo `docs/prototypes/math_check.py` verifica numericamente i punti 5-8.
 > La spiegazione della teoria dietro queste formule è in [`teoria/`](teoria/README.md).
 
 ---
@@ -116,7 +116,7 @@ La scala doppia vede e annulla solo la componente **dispari** dell'errore d'espo
 
 ### 3.1 Geometria
 
-1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, lato 20 mm, R-03; ID 0-3 nel foglio v0, quattro ID propri per ogni versione successiva, ADR-002) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5–99,5 %.
+1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, lato 20 mm, R-03; ID 0-3 nel foglio v0, quattro ID propri per ogni versione successiva, ADR-002) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5-99,5 %.
 2. Calcolare l'omografia `H` dai **16 angoli** dei 4 marker (posizioni nominali in mm del layout → pixel), ai minimi quadrati (`cv2.findHomography`, metodo 0). Con i soli 4 centri l'omografia passerebbe esattamente per i punti e l'errore di riproiezione sarebbe sempre zero; con 16 angoli è sovradeterminata e l'errore misura davvero la qualità del rilevamento.
 3. Ogni patch è un rettangolo nominale in mm → proiettato in pixel con `H`.
 4. Controlli: errore di riproiezione medio < 0,5 mm; scala stimata (pixel per mm al centro del foglio, dallo jacobiano di `H`) coerente con i dpi dichiarati della scansione (±5 %); se il rilevamento riesce solo sull'immagine ribaltata → `FILM_FLIPPED`. In quel caso gli angoli trovati si riportano alle coordinate dell'immagine com'è salvata (`x → W − 1 − x`): lo specchio entra in `H` (determinante negativo) e le misure si fanno sulla scansione originale.
@@ -262,7 +262,7 @@ Algoritmo Pool Adjacent Violators: si scorrono i punti; quando un blocco viola l
 
 ### 5.2 Interpolazione monotona (PCHIP)
 
-`f(p) = PCHIP(p_i, ŷ_i)` (Fritsch–Carlson, `scipy.interpolate.PchipInterpolator`): continua, monotona dove i dati sono monotoni, senza oscillazioni. I tratti piatti di `ŷ` restano piatti.
+`f(p) = PCHIP(p_i, ŷ_i)` (Fritsch-Carlson, `scipy.interpolate.PchipInterpolator`): continua, monotona dove i dati sono monotoni, senza oscillazioni. I tratti piatti di `ŷ` restano piatti.
 
 Precisazioni (R-05):
 - prima del PAVA le letture con lo stesso `p` (es. scala doppia A/B) si uniscono in un nodo: media pesata, pesi sommati. PCHIP non accetta nodi duplicati;
@@ -451,7 +451,7 @@ Con `keep` il tool scrive un profilo derivato in bozza: `lut` = identità, `lut_
 
 ### 10.1 Photoshop `.acv`
 
-Formato binario big-endian (struttura da confermare in R2): `version (u16, 1 o 4)`, `count (u16)` curve (master + canali), per ogni curva `npoints (u16)` e poi `npoints` coppie `(output u16, input u16)` in 0–255. Limite pratico: **16 punti per curva** (ricerca R2).
+Formato binario big-endian (struttura da confermare in R2): `version (u16, 1 o 4)`, `count (u16)` curve (master + canali), per ogni curva `npoints (u16)` e poi `npoints` coppie `(output u16, input u16)` in 0-255. Limite pratico: **16 punti per curva** (ricerca R2).
 Riduzione dei punti: partendo dalla LUT, selezione greedy dei punti che minimizzano l'errore massimo, **ricostruendo la curva con lo stesso spline che usa Photoshop** (da verificare, R2). Il report indica l'errore massimo introdotto dall'export.
 Attenzione alla convenzione: la curva esportata è `c` sul positivo (input = p, output = p'), da applicare **prima** di invertire.
 
@@ -505,7 +505,7 @@ Stessa matematica con `space = luma` o `lstar` e profili separati. Per la sovras
 
 Un pixel della foto è una terna di codici `v = (v_r, v_g, v_b)` in `[0, 1]` (o un solo `v` in scala di grigi). Per sapere quanta luce rappresentano serve il **profilo colore** del file:
 
-- **profilo ICC matrice/TRC** (sRGB, Adobe RGB, Display P3, ProPhoto, Gray Gamma): ogni canale ha una curva di tono `TRC_k` e un colorante `(X_k, Y_k, Z_k)` in D50. La luce lineare del canale è `ℓ_k = TRC_k(v_k)`; le curve sono di tipo `curv` (identità, gamma `v^γ`, tabella interpolata linearmente) o `para` (funzioni 0–4 della specifica ICC.1:2010, tabella 68);
+- **profilo ICC matrice/TRC** (sRGB, Adobe RGB, Display P3, ProPhoto, Gray Gamma): ogni canale ha una curva di tono `TRC_k` e un colorante `(X_k, Y_k, Z_k)` in D50. La luce lineare del canale è `ℓ_k = TRC_k(v_k)`; le curve sono di tipo `curv` (identità, gamma `v^γ`, tabella interpolata linearmente) o `para` (funzioni 0-4 della specifica ICC.1:2010, tabella 68);
 - **nessun profilo**: si assume sRGB, `ℓ = sRGB⁻¹(v)` con la formula IEC 61966-2-1 (sotto), e lo si annota nel manifest;
 - profili basati su tabelle (`A2B0` senza matrice), spazi CMYK o Lab: rifiutati, con l'invito a convertire la foto nell'editor.
 
@@ -524,7 +524,7 @@ p = sRGB(Y) = 12,92 Y                    se Y ≤ 0,0031308
             = 1,055 Y^(1/2,4) − 0,055    altrimenti
 ```
 
-Il positivo è la luminanza codificata con la curva sRGB: per un file sRGB un grigio neutro mantiene esattamente il suo valore (`p = v`), e i passi di `p` sono vicini a passi uguali di chiarezza percepita (come `L*`). La curva di correzione tratta `p` come "il tono che la stampa deve avere, misurato come nella calibrazione": con l'obiettivo lineare, il gradino `p` della scala deve dare `y = p` nello spazio di misura (§3.3–3.4).
+Il positivo è la luminanza codificata con la curva sRGB: per un file sRGB un grigio neutro mantiene esattamente il suo valore (`p = v`), e i passi di `p` sono vicini a passi uguali di chiarezza percepita (come `L*`). La curva di correzione tratta `p` come "il tono che la stampa deve avere, misurato come nella calibrazione": con l'obiettivo lineare, il gradino `p` della scala deve dare `y = p` nello spazio di misura (§3.3-3.4).
 
 ### 13.4 Ricampionamento
 

@@ -17,7 +17,7 @@ MeasurementSpace = Literal["red", "luma", "lstar", "density"]
 
 
 class FileFormat(PrintlabModel):
-    """Format of the files delivered to the lab (defaults: PLAN §11, D1–D2)."""
+    """Format of the files delivered to the lab (defaults: PLAN §11, D1-D2)."""
 
     bits: Literal[8, 16] = 16
     ppi: int = Field(default=360, gt=0, le=2880)

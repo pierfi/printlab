@@ -17,7 +17,7 @@ La curva di correzione compensa la risposta di **tutta** la catena: stampante e 
 | La foto | niente | niente: la curva vale per tutte le foto |
 | Il formato | niente: a contatto la scala è 1:1 | niente |
 
-"Verificare" vuol dire stampare la scala corretta con la curva attuale e misurarla (passi 7–9 del flusso di lavoro): se i gradini salgono regolari, la curva resta e la catena aggiornata va annotata nel profilo; se no, si fa un profilo nuovo, figlio del precedente.
+"Verificare" vuol dire stampare la scala corretta con la curva attuale e misurarla (passi 7-9 del flusso di lavoro): se i gradini salgono regolari, la curva resta e la catena aggiornata va annotata nel profilo; se no, si fa un profilo nuovo, figlio del precedente.
 
 Una regola segue da questa tabella: in ogni prova **si cambia una sola variabile**. Se due anelli cambiano insieme, la misura non dice quale dei due ha spostato la curva.
 

@@ -1,11 +1,11 @@
-# R-05 — Numerica monotona (PAVA, PCHIP, inversione)
+# R-05 - Numerica monotona (PAVA, PCHIP, inversione)
 
 Stato: chiusa · 13 dicembre 2026 · Blocca: M1
 
 ## Domande
 
 1. PAVA pesato: implementazione O(N), pareggi, confronto con un riferimento.
-2. `scipy.interpolate.PchipInterpolator`: tratti piatti, estrapolazione, derivate agli estremi, differenze con Fritsch–Carlson.
+2. `scipy.interpolate.PchipInterpolator`: tratti piatti, estrapolazione, derivate agli estremi, differenze con Fritsch-Carlson.
 3. Inversione: griglia densa o ricerca della radice; precisione e costo; plateau.
 4. Proprietà da verificare con hypothesis e relativi generatori.
 
@@ -13,7 +13,7 @@ Stato: chiusa · 13 dicembre 2026 · Blocca: M1
 
 **PCHIP in SciPy** ([documentazione `PchipInterpolator`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.PchipInterpolator.html); prove eseguite con SciPy 1.18.1):
 
-- Derivate interne: se le pendenze `δ_{k−1}`, `δ_k` hanno segno diverso **o una delle due è zero**, `f'_k = 0`; altrimenti media armonica pesata con pesi `w1 = 2h_k + h_{k−1}`, `w2 = h_k + 2h_{k−1}` (Fritsch–Butland 1984, variante del Fritsch–Carlson 1980).
+- Derivate interne: se le pendenze `δ_{k−1}`, `δ_k` hanno segno diverso **o una delle due è zero**, `f'_k = 0`; altrimenti media armonica pesata con pesi `w1 = 2h_k + h_{k−1}`, `w2 = h_k + 2h_{k−1}` (Fritsch-Butland 1984, variante del Fritsch-Carlson 1980).
 - **Tratti piatti restano piatti**: dati `y = [0, 0, 0, 0.4, 1, 1]` su 6 nodi → derivate ai nodi `[0, 0, 0, 2.4, 0, 0]`, escursione nulla nei tratti piatti, interpolante monotona (verificato su 1001 punti).
 - Derivate agli estremi: formula unilaterale a tre punti (Moler, *Numerical Computing with MATLAB*, `pchipend`), con correzione di forma. Verificato: nodi `x=[0,0.2,0.5,1]`, `y=[0,0.1,0.6,1]` → `f'(0)=0.0333 = ((2h₀+h₁)δ₀ − h₀δ₁)/(h₀+h₁)`.
 - Estrapolazione: per default **estrapola il polinomio** del tratto estremo; con `extrapolate=False` restituisce `NaN` fuori dall'intervallo dei nodi.
@@ -47,6 +47,6 @@ Stato: chiusa · 13 dicembre 2026 · Blocca: M1
   - risposte con plateau (incrementi nulli inseriti) → `c` monotona e in `[0,1]`.
 - MATH §5.2 e §7.1: aggiunte le precisazioni sull'estrapolazione costante e sui nodi duplicati.
 
-## Da chiedere a Piero / al laboratorio
+## Da chiedere all'utente / al laboratorio
 
 Niente.
