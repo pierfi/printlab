@@ -17,6 +17,36 @@
 | 9a | Laboratorio | Scansione di verifica, e nella stessa sessione di nuovo la stampa v0 | `labcard --kind scan --sheet v1`, poi `printlab measure CAL-01 scan.tif --sheet v1` | M2, M6 |
 | 9b | Tool + utente | Confronta, accetta o raffina; l'utente giudica la foto corretta | `printlab verify` / `refine` / `promote` | M6 |
 
+## Passo 3 in pratica: il tempo base
+
+Il tempo base si sceglie **guardando** le strisce asciutte. Il comando è un aiuto opzionale: legge una foto del telefono (o una scansione) della prova e propone il primo tempo che arriva entro δ dal blu massimo. Teoria: [capitolo 11](teoria/11-tempo-base.md).
+
+```bash
+uv run printlab basetime CAL-01 strisce.jpg --times 2,4,6,8,10,12 --paper first --direction horizontal \
+    --paper-edge start --hours-since-wash 48 --no-peroxide
+```
+
+- `--times`: i tempi delle strisce esposte **nell'ordine in cui compaiono nella foto**, senza la carta; in minuti (`--unit s` per i secondi). `--paper first|last`: la striscia mai esposta è la prima o l'ultima. `--direction horizontal`: strisce affiancate da sinistra a destra; `vertical`: dall'alto in basso.
+- `--crop x,y,l,a`: la zona delle strisce in pixel della foto, se la foto non è già ritagliata. Dentro il ritaglio ci sono solo le strisce, carta compresa.
+- `--paper-edge start|end`: una fascia in testa (o in fondo) a tutte le strisce, coperta per tutto il tempo. Dà un bianco carta per ogni striscia: compensa la luce non uniforme e permette al tool di accorgersene. Consigliata.
+- `--hours-since-wash` e `--peroxide/--no-peroxide`: senza perossido e prima di 24 h il blu non è ancora tornato, e il tool lo segnala.
+- La foto viene **copiata** in `03_basetime/` e non viene mai modificata. In quella cartella escono `basetime.json`, `basetime_preview.png` e `basetime_report.html`.
+- **L'anteprima va guardata**: ogni riquadro deve stare dentro la sua striscia. Se no, ritagliare meglio o controllare numero dei tempi e direzione.
+
+![Anteprima di una prova simulata](img/basetime-photo.png)
+
+**Come fare la foto.** Strisce asciutte, dopo 24 h (o dopo il bagno di perossido). Luce diffusa e uniforme: ombra o cielo coperto, niente sole diretto, niente flash. Telefono parallelo al foglio, senza ombre del telefono. Le strisce riempiono l'inquadratura ma restano lontane dai bordi. Tenere premuto sulla striscia carta per bloccare esposizione e messa a fuoco (Blocco AE/AF). HDR spento, se il telefono lo permette. Inclinare appena la luce per evitare riflessi sulla carta ruvida. JPEG ("Più compatibile") o RAW sviluppato in TIFF 16 bit con impostazioni neutre; HEIF e DNG non si leggono.
+
+**Come leggere il risultato.**
+
+![La curva d(t) del report](img/basetime-curve.svg)
+
+- Il report mostra il blu relativo `d` di ogni striscia, la fascia entro δ dal massimo e il tempo proposto. La curva tratteggiata è solo un aiuto per l'occhio.
+- `δ` ≈ 0,02 nel rosso vale circa 0,05-0,07 D: due strisce più vicine di così non si distinguono a occhio.
+- Gli avvisi dicono che cosa fare: "massimo non raggiunto" (allungare i tempi), "già la prima striscia è al massimo" (accorciarli), "curva non monotona" (ossidazione incompleta, riflessi o tone mapping: guardare le strisce dopo 24 h), luce non uniforme, foto bruciata, HDR. Con avvisi sulla foto il terminale ripete le istruzioni di scatto.
+- `--save` scrive il tempo nel manifest (`basetime_s`) e segna fatto il passo 3; con un errore nella foto non salva. Il giudizio visivo dopo 24 h prevale sempre: se non coincide, si scrive a mano il tempo scelto nel manifest.
+- È una misura **relativa**: i numeri valgono solo dentro quella foto. Un profilo non si calcola mai da una foto: `measure` la rifiuta (`INPUT_IS_PHOTO`).
+
 ## Passo 6 in pratica: la misura
 
 ```bash

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.experiment_id }} · tempo base</title>
+<style>
+  :root {
+    --surface: #ffffff; --surface-2: #f6f6f4; --text: #191919; --text-2: #666666;
+    --rule: #e4e4e4; --warning: #b25e00; --error: #c62828; --info: #2f6fb5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 40px 0 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 1rem; margin: 16px 0 4px; }
+  p, li { max-width: 72ch; }
+  .sub { color: var(--text-2); margin: 0; }
+  .banner { margin: 20px 0; padding: 12px 16px; border-left: 4px solid var(--warning);
+            background: var(--surface-2); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+           margin: 16px 0; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; }
+  .tile .v { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .k { color: var(--text-2); font-size: .85rem; }
+  .diag { list-style: none; padding: 0; margin: 0; }
+  .diag li { margin: 10px 0; padding: 10px 14px; border-radius: 8px; background: var(--surface-2);
+             max-width: none; }
+  .diag .sev { font-weight: 600; margin-right: 6px; }
+  .diag .warning .sev { color: var(--warning); }
+  .diag .error .sev { color: var(--error); }
+  .diag .info .sev { color: var(--info); }
+  .diag code { font-size: .85rem; color: var(--text-2); }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px; }
+  figure { margin: 0; }
+  figure svg { width: 100%; height: auto; }
+  figcaption { color: var(--text-2); font-size: .9rem; }
+  .strip { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center;
+           margin: 10px 0; }
+  .strip .bar { display: flex; height: 44px; border-radius: 4px; overflow: hidden;
+                outline: 1px solid var(--rule); }
+  .strip .bar span { flex: 1; }
+  .strip .label b { display: block; }
+  .strip .label small { color: var(--text-2); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums;
+          font-size: .88rem; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid var(--rule); text-align: right; }
+  th { color: var(--text-2); font-weight: 600; }
+  td.l, th.l { text-align: left; }
+  .scroll { overflow-x: auto; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0; }
+  dt { color: var(--text-2); }
+  dd { margin: 0; }
+  .todo { color: var(--warning); }
+  footer { margin-top: 48px; color: var(--text-2); font-size: .85rem; }
+  @media print { .charts { grid-template-columns: 1fr 1fr; } h2 { break-after: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Tempo base · {{ r.experiment_id }}</h1>
+<p class="sub">Prova a strisce letta da {{ "una foto" if r.source.kind == "phone_photo" else "una scansione" }}
+  <b>{{ r.source.original_name }}</b> · {{ r.geometry.bands - 1 }} tempi ·
+  creato il {{ r.created.strftime("%d/%m/%Y %H:%M") }}</p>
+
+<div class="banner">
+  <b>Misura relativa.</b> I valori vengono da una sola foto e valgono solo come confronto tra le
+  strisce della stessa foto: non sono densità e non si confrontano con altre foto. Il giudizio
+  visivo sulle strisce <b>asciutte</b>, dopo 24 h (o dopo il bagno di perossido), prevale.
+  Il tempo base non è definito in modo netto: qui è il primo tempo che arriva entro δ dal blu
+  massimo (MATH §4).
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="v">{{ c.t_base_s|t }}</div>
+    <div class="k">tempo base proposto</div></div>
+  <div class="tile"><div class="v">{{ c.delta|n(3) }}</div>
+    <div class="k">soglia δ (rosso codificato), ≈ {{ c.delta_density_approx|n(2) }} D</div></div>
+  <div class="tile"><div class="v">{{ c.step|n(3) }}</div>
+    <div class="k">distanza dal massimo al tempo base, ≈ {{ c.step_density_approx|n(2) }} D</div></div>
+  <div class="tile"><div class="v">{{ c.sigma_d|n(4) }}</div>
+    <div class="k">rumore σ_d di una striscia</div></div>
+</div>
+
+<h2>Diagnosi</h2>
+{% if diagnostics %}
+<ul class="diag">
+{% for d in diagnostics %}
+  <li class="{{ d.severity }}"><span class="sev">{{ severity_icon[d.severity] }}
+    {{ severity_label[d.severity] }}</span> {{ d.message_it }} <code>{{ d.code }}</code></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nessun problema rilevato.</p>
+{% endif %}
+{% if shooting %}
+<h3>Come rifare la foto</h3>
+<p>{{ shooting }}</p>
+{% endif %}
+
+<h2>Curva d(t)</h2>
+<p><i>d</i> = 1 − <i>m</i>/<i>m</i><sub>carta</sub> misura quanto è blu ogni striscia (0 = carta).
+  La fascia è l'intervallo entro δ dal massimo: il tempo base è il primo tempo che ci entra.
+  La curva tratteggiata è un fit di saturazione: aiuta l'occhio, ma con l'auto-mascheratura del
+  blu di Prussia la coda reale è più lunga, e il tool non la usa.</p>
+<figure>{{ chart }}<figcaption>Blu relativo delle strisce in funzione del tempo.</figcaption></figure>
+
+<h2>Strisce</h2>
+<p><i>m</i> è la mediana del rosso codificato nella zona centrale (60 %) di ogni banda,
+  <i>m</i><sub>carta</sub> il riferimento carta usato
+  ({{ "il margine coperto della stessa striscia" if r.geometry.paper_edge else "la striscia carta" }}),
+  D ≈ la densità con la linearizzazione sRGB approssimata, solo informativa.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th class="l">banda</th><th class="l">tempo</th><th>m</th><th>σ_m</th>
+    <th>m carta</th><th>d</th><th>σ_d</th><th>D ≈</th><th>pixel</th></tr></thead>
+  <tbody>
+  {% for b in rows %}
+  <tr{% if b.band == c.base_band %} style="font-weight:600"{% endif %}><td class="l">{{ b.band + 1 }}</td>
+    <td class="l">{{ "carta" if b.time_s is none else b.time_s|t }}</td>
+    <td>{{ b.m|n(4) }}</td><td>{{ b.sigma_m|n(4) }}</td><td>{{ b.m_paper|n(4) }}</td>
+    <td>{{ b.d|n(3) }}</td><td>{{ b.sigma_d|n(4) }}</td><td>{{ b.density_approx|n(2) }}</td>
+    <td>{{ b.n_px }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>Foto e geometria</h2>
+<dl>
+  <dt>file</dt><dd>{{ r.source.path }} ({{ r.source.format }}, {{ r.source.bits }} bit, {{ r.source.size_px[0] }} × {{ r.source.size_px[1] }} px)</dd>
+  {% if r.source.crop_px %}<dt>ritaglio</dt><dd>x {{ r.source.crop_px[0] }}, y {{ r.source.crop_px[1] }}, {{ r.source.crop_px[2] }} × {{ r.source.crop_px[3] }} px</dd>{% endif %}
+  <dt>fotocamera</dt><dd>{{ r.source.exif.make or "?" }} {{ r.source.exif.model or "" }}</dd>
+  <dt>bande</dt><dd>{{ r.geometry.bands }}, {{ "da sinistra a destra" if r.geometry.direction == "horizontal" else "dall'alto in basso" }}, carta {{ "per prima" if r.geometry.paper == "first" else "per ultima" }}{% if r.geometry.equal_bands %}, divisione uguale (bordi non trovati){% endif %}</dd>
+  <dt>margine coperto</dt><dd>{{ "nessuno" if not r.geometry.paper_edge else ("in testa" if r.geometry.paper_edge == "start" else "in fondo") }}</dd>
+  <dt>dopo il lavaggio</dt><dd>{{ "%g h"|format(r.hours_since_wash) if r.hours_since_wash is not none else "non indicato" }}, perossido: {{ "sì" if r.peroxide else ("no" if r.peroxide is not none else "non indicato") }}</dd>
+  {% if preview_path %}<dt>anteprima</dt><dd><a href="{{ preview_path }}">{{ preview_path }}</a> (ogni riquadro deve stare dentro la sua striscia)</dd>{% endif %}
+</dl>
+
+<footer>Print Lab {{ r.tool_version }} · foto sha256 {{ r.source.sha256[:16] }}… · spazio: rosso
+  codificato, densità con linearizzazione {{ r.linearization }} (approssimata).</footer>
+</main>
+</body>
+</html>

@@ -16,5 +16,6 @@ Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si s
 | 8 | [Leggere il report](08-diagnosi.md) | rumore di una lettura, plateau, riferimenti come testimoni, "lineare" in che cosa |
 | 9 | [Dalla foto al negativo](09-negativi.md) | profili ICC, mixer monocromatico, dimensione fisica, striscia di controllo |
 | 10 | [Verifica, raffinamento e cambio carta](10-verifica-e-raffinamento.md) | estremi invariati, composizione c₁∘c₂, arresto sul rumore, stati del profilo, carta nuova |
+| 11 | [Il tempo base](11-tempo-base.md) | prova a strisce, saturazione, ossidazione dopo il lavaggio, foto del telefono come misura relativa |
 
 Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.

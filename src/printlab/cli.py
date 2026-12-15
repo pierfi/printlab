@@ -777,3 +777,151 @@ def sample_photo_cmd(
         raise typer.Exit(code=2) from exc
     write_tiff(out, to_uint16(img), ppi, software=f"Print Lab {__version__}")
     typer.echo(f"Scritto {out}: {width} × {height} px, RGB 16 bit, {ppi} ppi")
+
+
+class UnitChoice(StrEnum):
+    min = "min"
+    s = "s"
+
+
+class PaperChoice(StrEnum):
+    first = "first"
+    last = "last"
+
+
+class DirectionChoice(StrEnum):
+    horizontal = "horizontal"
+    vertical = "vertical"
+
+
+class EdgeChoice(StrEnum):
+    start = "start"
+    end = "end"
+
+
+@app.command()
+def basetime(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    photo: Annotated[
+        Path,
+        typer.Argument(help="Foto (JPEG, PNG o TIFF) delle strisce asciutte: non si modifica."),
+    ],
+    times: Annotated[
+        str,
+        typer.Option(
+            help="Tempi delle strisce esposte nell'ordine delle bande, senza la carta, es. "
+            "'2,4,6,8,10,12'."
+        ),
+    ],
+    paper: Annotated[
+        PaperChoice, typer.Option(help="La striscia di carta non esposta è la prima o l'ultima.")
+    ],
+    direction: Annotated[
+        DirectionChoice,
+        typer.Option(
+            help="horizontal: strisce affiancate da sinistra a destra; vertical: dall'alto in "
+            "basso."
+        ),
+    ],
+    unit: Annotated[UnitChoice, typer.Option(help="Unità dei tempi.")] = UnitChoice.min,
+    crop: Annotated[
+        str | None,
+        typer.Option(
+            help="Zona delle strisce 'x,y,l,a' in pixel della foto (default: la foto intera, "
+            "già ritagliata)."
+        ),
+    ] = None,
+    paper_edge: Annotated[
+        EdgeChoice | None,
+        typer.Option(
+            help="Margine coperto per tutto il tempo in testa (start) o in fondo (end) a tutte "
+            "le strisce: dà un bianco carta locale per ogni striscia."
+        ),
+    ] = None,
+    hours_since_wash: Annotated[
+        float | None, typer.Option(help="Ore passate dal lavaggio alla foto.")
+    ] = None,
+    peroxide: Annotated[
+        bool | None,
+        typer.Option(
+            "--peroxide/--no-peroxide", help="Le strisce sono passate nel bagno di perossido."
+        ),
+    ] = None,
+    save: Annotated[
+        bool, typer.Option(help="Scrive il tempo base nel manifest e chiude il passo 3.")
+    ] = False,
+    max_pixels: MaxPixelsOption = None,
+    force: Annotated[bool, typer.Option(help="Rifà una lettura già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 3 (opzionale): legge la foto del test a strisce e propone il tempo base. Misura
+    relativa: il giudizio visivo sulle strisce asciutte dopo 24 h prevale."""
+    from printlab.basetime import run_basetime
+    from printlab.calibrate.basetime import SHOOTING_IT, format_time
+
+    folder = _experiment(experiment_id, root)
+    try:
+        values = [float(v) for v in re.split(r"[;,\s]+", times.strip()) if v]
+    except ValueError:
+        values = []
+    if len(values) < 2:
+        typer.echo(f"--times: servono almeno due tempi, ricevuto '{times}'.", err=True)
+        raise typer.Exit(code=2)
+    factor = 60.0 if unit == UnitChoice.min else 1.0
+    box = None
+    if crop is not None:
+        x, y, w, h = _numbers(crop, 4, "--crop")
+        if any(v != int(v) for v in (x, y, w, h)):
+            typer.echo("--crop: servono pixel interi.", err=True)
+            raise typer.Exit(code=2)
+        box = (int(x), int(y), int(w), int(h))
+    if hours_since_wash is not None and hours_since_wash < 0:
+        typer.echo("--hours-since-wash: le ore non possono essere negative.", err=True)
+        raise typer.Exit(code=2)
+    try:
+        out = run_basetime(
+            folder,
+            photo,
+            times_s=[v * factor for v in values],
+            paper=paper.value,  # type: ignore[arg-type]
+            direction=direction.value,  # type: ignore[arg-type]
+            crop=box,
+            paper_edge=None if paper_edge is None else paper_edge.value,  # type: ignore[arg-type]
+            hours_since_wash=hours_since_wash,
+            peroxide=peroxide,
+            save=save,
+            force=force,
+            max_pixels=_max_pixels(max_pixels),
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    rec = out.record
+    c = rec.criterion
+    typer.echo(f"Foto: {out.photo} ({rec.source.format}, {rec.source.bits} bit)")
+    typer.echo(
+        f"Tempo base proposto: {format_time(c.t_base_s)} (primo tempo entro δ = {c.delta:.3f} "
+        f"dal blu massimo, ≈ {c.delta_density_approx:.2f} D; misura relativa)."
+    )
+    strips = sorted((b for b in rec.bands if b.time_s is not None), key=lambda b: b.time_s or 0)
+    typer.echo("  " + "  ".join(f"{format_time(b.time_s or 0)}: d={b.d:.3f}" for b in strips))
+    for d in rec.diagnostics:
+        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
+        typer.echo(f"{label} [{d.code}]: {d.message_it}")
+    if any(d.code.startswith("PHOTO_") and d.severity != "info" for d in rec.diagnostics):
+        typer.echo(f"Come rifare la foto: {SHOOTING_IT}")
+    typer.echo(f"Anteprima da controllare: {out.preview}")
+    typer.echo(f"Report: {out.report}")
+    if out.saved:
+        typer.echo(
+            f"Salvato nel manifest: tempo base {format_time(c.t_base_s)}, passo 3 fatto. "
+            "Ricorda: il giudizio visivo sulle strisce asciutte, dopo 24 h, prevale."
+        )
+    elif save:
+        typer.echo(
+            "Tempo base NON salvato: la foto ha errori. Rifai la foto e rilancia con --force.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    else:
+        typer.echo("Per scriverlo nel manifest: rilancia con --save --force.")
