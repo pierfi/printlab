@@ -48,13 +48,18 @@ def _to_srgb(c: np.ndarray) -> np.ndarray:
     return np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.power(c, 1 / 2.4) - 0.055)
 
 
-def tone_colors(y: np.ndarray) -> list[str]:
-    """Hex colors of normalized tones ``y`` (0 = Dmax, 1 = paper), mixed in linear light."""
+def tone_rgb(y: np.ndarray) -> np.ndarray:
+    """sRGB ``uint8`` colors (last axis) of normalized tones ``y`` of any shape (0 = Dmax,
+    1 = paper), mixed in linear light: how a cyanotype of those tones looks on screen."""
     lo = _to_linear(np.array(PRINT_DMAX_SRGB) / 255)
     hi = _to_linear(np.array(PRINT_PAPER_SRGB) / 255)
-    mix = lo[None, :] + np.clip(y, 0, 1)[:, None] * (hi - lo)[None, :]
-    rgb = np.round(_to_srgb(mix) * 255).astype(int)
-    return ["#{:02x}{:02x}{:02x}".format(*row) for row in rgb]
+    mix = lo + np.clip(y, 0, 1)[..., None] * (hi - lo)
+    return np.asarray(np.round(_to_srgb(mix) * 255), dtype=np.uint8)
+
+
+def tone_colors(y: np.ndarray) -> list[str]:
+    """Hex colors of normalized tones ``y`` (0 = Dmax, 1 = paper), mixed in linear light."""
+    return ["#{:02x}{:02x}{:02x}".format(*row) for row in tone_rgb(np.asarray(y)).tolist()]
 
 
 def number_it(value: float | None, digits: int = 3) -> str:

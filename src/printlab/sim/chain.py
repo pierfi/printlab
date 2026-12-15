@@ -36,6 +36,12 @@ def mid_plateau(p: ArrayLike) -> FloatArray:
     return smooth_s_curve(squeezed)
 
 
+def soft_paper(p: ArrayLike) -> FloatArray:
+    """Another paper: the tones rise faster in the shadows and flatten in the highlights."""
+    x = np.asarray(p, dtype=np.float64)
+    return np.asarray(smooth_s_curve(x) ** 0.6, dtype=np.float64)
+
+
 def measure_wedge(
     p_codes: ArrayLike,
     rng: np.random.Generator,

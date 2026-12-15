@@ -116,7 +116,7 @@ La scala doppia vede e annulla solo la componente **dispari** dell'errore d'espo
 
 ### 3.1 Geometria
 
-1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, ID 0–3, lato 20 mm, R-03) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5–99,5 %.
+1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, lato 20 mm, R-03; ID 0-3 nel foglio v0, quattro ID propri per ogni versione successiva, ADR-002) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5–99,5 %.
 2. Calcolare l'omografia `H` dai **16 angoli** dei 4 marker (posizioni nominali in mm del layout → pixel), ai minimi quadrati (`cv2.findHomography`, metodo 0). Con i soli 4 centri l'omografia passerebbe esattamente per i punti e l'errore di riproiezione sarebbe sempre zero; con 16 angoli è sovradeterminata e l'errore misura davvero la qualità del rilevamento.
 3. Ogni patch è un rettangolo nominale in mm → proiettato in pixel con `H`.
 4. Controlli: errore di riproiezione medio < 0,5 mm; scala stimata (pixel per mm al centro del foglio, dallo jacobiano di `H`) coerente con i dpi dichiarati della scansione (±5 %); se il rilevamento riesce solo sull'immagine ribaltata → `FILM_FLIPPED`. In quel caso gli angoli trovati si riportano alle coordinate dell'immagine com'è salvata (`x → W − 1 − x`): lo specchio entra in `H` (determinante negativo) e le misure si fanno sulla scansione originale.

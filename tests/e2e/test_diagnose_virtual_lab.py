@@ -31,6 +31,11 @@ EXPECTED: Final[dict[str, set[str]]] = {
     "autocorrected-scan": {"SCAN_AUTOCORRECTED"},
     "paper-uncovered": {"PAPER_REF_EXPOSED", "UV_BLOCK_UNVERIFIED"},
     "scratched": {"CONTAMINATED_PATCH"},
+    # a single print looks regular: lamp drift and another paper show only against a second
+    # print, in verify and check-paper (M6)
+    "lamp-drift": set(),
+    "paper-b": set(),
+    "paper-b-soft": set(),
 }
 SEEDS: Final = (1, 2)
 

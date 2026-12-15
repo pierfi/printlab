@@ -11,10 +11,13 @@ import typer
 from printlab.config import experiments_root
 from printlab.experiment import (
     ExperimentError,
+    corrected_sheet_version,
     fit_profile,
     generate_labcard,
     generate_sheet,
+    load_manifest,
     measure_scan,
+    measured_sheet,
 )
 from printlab.model.common import Process
 from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
@@ -197,8 +200,8 @@ def sheet(
     profile: Annotated[
         str | None,
         typer.Option(
-            help="Passo 7a: id (es. cal-01-v0) o percorso del profilo. Genera il foglio v1 con "
-            "scala e foto corrette."
+            help="Passo 7a: id (es. cal-01-v0) o percorso del profilo. Genera il foglio corretto "
+            "(v1 con il profilo v0, v2 con il v1...) con scala e foto corrette."
         ),
     ] = None,
     ppi: Annotated[
@@ -220,14 +223,24 @@ def sheet(
         datetime | None,
         typer.Option("--date", formats=["%Y-%m-%d"], help="Data stampata sul foglio (AAAA-MM-GG)."),
     ] = None,
+    sheet_version: Annotated[
+        str | None,
+        typer.Option(
+            "--sheet",
+            help="Versione del foglio corretto (default: v1 con il profilo v0, v2 con il v1...).",
+        ),
+    ] = None,
     force: Annotated[bool, typer.Option(help="Rigenera un foglio già esistente.")] = False,
     root: RootOption = None,
 ) -> None:
     """Passo 2a: foglio di calibrazione v0 (TIFF invertito e specchiato, layout, scheda).
-    Con --profile, passo 7a: foglio v1 con la curva applicata a scala e foto."""
+    Con --profile, passo 7a: foglio corretto (v1, v2...) con la curva applicata a scala e foto."""
     from printlab.profiles import ProfileError, find_profile
 
     folder = _experiment(experiment_id, root)
+    if sheet_version is not None and profile is None:
+        typer.echo("--sheet vale solo con --profile: il foglio v0 non ha curva.", err=True)
+        raise typer.Exit(code=2)
     loaded = None
     if profile is not None:
         try:
@@ -238,7 +251,12 @@ def sheet(
     try:
         out = generate_sheet(
             folder,
-            version="v0" if loaded is None else "v1",
+            version=(
+                "v0"
+                if loaded is None
+                else sheet_version
+                or corrected_sheet_version(load_manifest(folder).id, loaded.profile.id)
+            ),
             photo=photo,
             profile=loaded,
             ppi=ppi,
@@ -360,12 +378,15 @@ def negative(
 def labcard(
     experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
     kind: Annotated[CardChoice, typer.Option(help="print (passo 2b) o scan (passi 5, 9a).")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio a cui si riferisce la scheda: v0, v1...")
+    ] = "v0",
     root: RootOption = None,
 ) -> None:
     """Scheda per il laboratorio, in Markdown e PDF."""
     folder = _experiment(experiment_id, root)
     try:
-        paths = generate_labcard(folder, kind.value)
+        paths = generate_labcard(folder, kind.value, sheet_version)
     except ExperimentError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
@@ -425,11 +446,19 @@ def measure(
     flipped: Annotated[
         bool, typer.Option(help="Con --corners: la stampa è specchiata (R letta al contrario).")
     ] = False,
+    sheet_version: Annotated[
+        str | None,
+        typer.Option(
+            "--sheet",
+            help="Foglio stampato nella scansione: v0 (passo 5) o v1, v2... (passo 9a). "
+            "Obbligatorio quando esistono fogli corretti.",
+        ),
+    ] = None,
     force: Annotated[bool, typer.Option(help="Rifà una misura già esistente.")] = False,
     root: RootOption = None,
 ) -> None:
-    """Passo 6: rileva il foglio nella scansione, misura le zone, scrive measurements.json e
-    l'overlay di controllo."""
+    """Passo 6 (o 9b con --sheet v1): rileva il foglio nella scansione, misura le zone, scrive
+    measurements.json e l'overlay di controllo."""
     import numpy as np
 
     from printlab.measure.sample import RectMM
@@ -452,6 +481,7 @@ def measure(
         out = measure_scan(
             folder,
             scan,
+            version=measured_sheet(folder, sheet_version),
             dpi=dpi,
             space=None if space is None else space.value,
             allow_provisional=provisional_space,
