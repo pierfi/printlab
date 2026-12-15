@@ -93,12 +93,14 @@ def _rect(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int], k: float, w
     draw.rectangle((x0, y0, x1, y1), outline=(255, 255, 255), width=w)
 
 
-def preview_image(img: NDArray[np.floating], record: BasetimeRecord) -> Image.Image:
+def preview_image(
+    img: NDArray[np.floating], record: BasetimeRecord, max_side: int = PREVIEW_MAX_SIDE
+) -> Image.Image:
     """The cropped photo with band edges and ROIs drawn in pure black and white (R-17)."""
     x = np.asarray(img, dtype=np.float64)
     rgb = np.repeat(x[..., None], 3, axis=2) if x.ndim == 2 else x[:, :, :3]
     view = Image.fromarray(np.round(np.clip(rgb, 0, 1) * 255).astype(np.uint8), "RGB")
-    k = min(1.0, PREVIEW_MAX_SIDE / max(view.size))
+    k = min(1.0, max_side / max(view.size))
     if k < 1:
         view = view.resize((round(view.width * k), round(view.height * k)), Image.Resampling.BOX)
     draw = ImageDraw.Draw(view)
@@ -131,9 +133,11 @@ def preview_image(img: NDArray[np.floating], record: BasetimeRecord) -> Image.Im
     return view
 
 
-def preview_png(img: NDArray[np.floating], record: BasetimeRecord) -> bytes:
+def preview_png(
+    img: NDArray[np.floating], record: BasetimeRecord, max_side: int = PREVIEW_MAX_SIDE
+) -> bytes:
     buf = io.BytesIO()
-    preview_image(img, record).save(buf, format="PNG", optimize=False)
+    preview_image(img, record, max_side).save(buf, format="PNG", optimize=False)
     return buf.getvalue()
 
 
