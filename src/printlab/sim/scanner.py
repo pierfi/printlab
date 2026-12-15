@@ -136,7 +136,7 @@ def expected_red(y: float, params: ScanParams, inks: Inks = Inks()) -> float:
 
 def random_params(rng: np.random.Generator, base_dpi: float = 200.0) -> ScanParams:
     """Scan conditions of the M3 acceptance test (PLAN M3): rotation ±5°, scale ±10 %, slight
-    perspective, noise, paper grain, dust, gamma 1.8–2.4; one scan in ten upside down."""
+    perspective, noise, paper grain, dust, gamma 1.8-2.4; one scan in ten upside down."""
     return ScanParams(
         dpi=base_dpi * rng.uniform(0.9, 1.1),
         rotate_deg=rng.uniform(-5, 5),

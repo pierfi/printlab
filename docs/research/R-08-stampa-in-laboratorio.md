@@ -1,4 +1,4 @@
-# R-08 — Stampa dei negativi in laboratorio
+# R-08 - Stampa dei negativi in laboratorio
 
 Stato: **aperta** (default provvisori, domande al laboratorio nella scheda di stampa) · 13/12/2026 · M2, M5
 
@@ -10,7 +10,7 @@ Stato: **aperta** (default provvisori, domande al laboratorio nella scheda di st
 | Bit | 16 | `chain.file_format.bits`, `--bits` (8 = dithering ordinato, annotato nel layout) |
 | Modo | scala di grigi | `chain.file_format.mode`, `--mode rgb` |
 | Formato | A4 (210 × 297 mm) | `--page a4|a5` |
-| Profilo ICC | nessuno incorporato | — (vedi R-09) |
+| Profilo ICC | nessuno incorporato | - (vedi R-09) |
 
 Il foglio si rigenera con `printlab sheet CAL-01 --force` quando arrivano le risposte.
 

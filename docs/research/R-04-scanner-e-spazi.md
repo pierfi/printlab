@@ -1,4 +1,4 @@
-# R-04 — Scanner del laboratorio e spazi di misura
+# R-04 - Scanner del laboratorio e spazi di misura
 
 Stato: parziale. Gli spazi di misura sono chiusi per M3; le domande al laboratorio restano aperte fino alla visita 2 · 13/12/2026 · M3, M11
 
@@ -17,7 +17,7 @@ Teoria: [`docs/teoria/02-misura.md`](../teoria/02-misura.md).
 - `lstar` e `density` si calcolano con la stessa decodifica, ma solo su richiesta esplicita (`--provisional-space`). Il file delle misure registra la linearizzazione usata.
 - Una linearizzazione vera richiede un riferimento scansionato insieme alla stampa: una scala di grigi in riflessione con densità certificate. Si sceglie in M11, controllando nella scheda del prodotto le densità nominali e le tolleranze.
 
-## Da chiedere a Piero / al laboratorio
+## Da chiedere all'utente / al laboratorio
 
 Visita 2, già nella scheda di scansione:
 

@@ -1,10 +1,10 @@
-# ADR-001 — Stack e convenzioni
+# ADR-001 - Stack e convenzioni
 
 Stato: accettato · 13 dicembre 2026 · M0
 
 ## Contesto
 
-Print Lab gira sul PC Windows di Piero, con sviluppo in WSL. Deve essere offline, deterministico e testabile senza il laboratorio (ogni ciclo reale dura giorni). PLAN §5.1 propone lo stack; MATH §1 fissa le convenzioni.
+Print Lab gira sul PC Windows dell'utente, con sviluppo in WSL. Deve essere offline, deterministico e testabile senza il laboratorio (ogni ciclo reale dura giorni). PLAN §5.1 propone lo stack; MATH §1 fissa le convenzioni.
 
 ## Decisione
 

@@ -31,11 +31,11 @@ def test_init_ptpd(tmp_path: Path) -> None:
 
 def test_init_never_overwrites(tmp_path: Path) -> None:
     (tmp_path / "CAL-01").mkdir()
-    (tmp_path / "CAL-01" / "manifest.json").write_text("dati di Piero")
+    (tmp_path / "CAL-01" / "manifest.json").write_text("dati dell'utente")
     result = runner.invoke(app, ["init", "CAL-01", "--root", str(tmp_path)])
     assert result.exit_code == 1
     assert "non la sovrascrivo" in result.output
-    assert (tmp_path / "CAL-01" / "manifest.json").read_text() == "dati di Piero"
+    assert (tmp_path / "CAL-01" / "manifest.json").read_text() == "dati dell'utente"
 
 
 @pytest.mark.parametrize("bad", ["../escape", "a/b", "", "-x"])

@@ -1,4 +1,4 @@
-# R-06 — Obiettivo tonale e soglie di accettazione
+# R-06 - Obiettivo tonale e soglie di accettazione
 
 Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 · Blocca: M1 (provvisorio), M4 (conferma)
 
@@ -11,14 +11,14 @@ Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 
 
 ## Fatti verificati (con fonti)
 
-- **QuadToneProfiler linearizza verso `L*`**: lo scopo della linearizzazione è distribuire i valori `L*` misurati in modo uniforme dal bianco carta al tono più scuro; senza misure applica una curva "linear Lab L" da 99,99 a 0,01; tra i tipi di curva d'uscita offre anche "perceptual rendering" e una curva manuale da `.acv` ([QTP-DN v3 — Linearization](https://publish.obsidian.md/quadtoneprofiler/Software+Development/Documentation+and+Instructions/QuadToneProfiler-DN+v3/2+Linearization); [Pro-DN — Linearization with Photoshop Curves Layer](https://publish.obsidian.md/quadtoneprofiler/Documentation+and+Instructions/QuadToneProfiler-Pro-DN/Linearization+with+Photoshop+Curves+Layer)). Fonte: documentazione dell'autore.
+- **QuadToneProfiler linearizza verso `L*`**: lo scopo della linearizzazione è distribuire i valori `L*` misurati in modo uniforme dal bianco carta al tono più scuro; senza misure applica una curva "linear Lab L" da 99,99 a 0,01; tra i tipi di curva d'uscita offre anche "perceptual rendering" e una curva manuale da `.acv` ([QTP-DN v3 - Linearization](https://publish.obsidian.md/quadtoneprofiler/Software+Development/Documentation+and+Instructions/QuadToneProfiler-DN+v3/2+Linearization); [Pro-DN - Linearization with Photoshop Curves Layer](https://publish.obsidian.md/quadtoneprofiler/Documentation+and+Instructions/QuadToneProfiler-Pro-DN/Linearization+with+Photoshop+Curves+Layer)). Fonte: documentazione dell'autore.
 - QTP indica che 21 gradini bastano con uno scanner piano, e che più gradini migliorano soprattutto gli estremi (stessa fonte).
 - Gli intervalli uguali in `L*` sono percepiti come passi di luminosità uguali; `L*` **non** è la percentuale di luce riflessa (discussioni su [Photrio](https://www.photrio.com/forum/threads/digital-camera-scanning-and-step-wedge-confusion.215097/) e sulla [lista colorsync-users](https://lists.apple.com/archives/list/colorsync-users@lists.apple.com/message/Z462GJSQFKPEDNWHJSK5S6SFR33AKERM)). È la definizione CIE di `L*`, non solo un'opinione.
 
 ## Ipotesi non verificate
 
-- ~~CyanoLUT linearizza verso il canale rosso~~: **falso**, verificato in R-01. CyanoLUT misura nel rosso, ma rende lineare la **densità** `−log₁₀(R)` rispetto al valore del negativo. (Nota storica: PLAN §3 lo dava per lineare nel rosso.) La ricerca web del 13/12/2026 non lo trovava; Piero ha confermato che esiste: [repository](https://github.com/alareta/CyanoLUT) (MIT, `index.html`), [articolo](https://www.alternativephotography.com/calibrating-negatives-cyanotype/), [versione online](https://cyanolut.vercel.app/). Lo studio del codice è in R1 (M4).
-- PDN (Nelson) e Reeder & Anderson: non verificato da fonti primarie. Piero non ha i libri: per decisione di Piero (13/12/2026) R6 non resta bloccata su questo, si decide con la prima scansione reale.
+- ~~CyanoLUT linearizza verso il canale rosso~~: **falso**, verificato in R-01. CyanoLUT misura nel rosso, ma rende lineare la **densità** `−log₁₀(R)` rispetto al valore del negativo. (Nota storica: PLAN §3 lo dava per lineare nel rosso.) La ricerca web del 13/12/2026 non lo trovava; l'utente ha confermato che esiste: [repository](https://github.com/alareta/CyanoLUT) (MIT, `index.html`), [articolo](https://www.alternativephotography.com/calibrating-negatives-cyanotype/), [versione online](https://cyanolut.vercel.app/). Lo studio del codice è in R1 (M4).
+- PDN (Nelson) e Reeder & Anderson: non verificato da fonti primarie. L'utente non ha i libri: per decisione dell'utente (13/12/2026) R6 non resta bloccata su questo, si decide con la prima scansione reale.
 - Differenza visiva attesa: una scansione senza gestione colore è codificata in gamma (≈ sRGB, ipotesi R4). Il valore codificato è già una scala quasi percettiva, per cui "lineare nel rosso codificato" dovrebbe stare **vicino** a "lineare in `L*` del canale rosso", con differenze maggiori nelle ombre. Rispetto a `L*` del colore reale (blu di Prussia) la differenza non è stimabile senza scansioni reali.
 
 ## Decisione e motivazione (provvisoria, M1)
@@ -31,7 +31,7 @@ Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 
    | Uso | MAE | E_max | Separabili | Plateau |
    |---|---|---|---|---|
    | Accettazione del profilo v1 su stampa reale (MATH §9) | ≤ 0,02 | ≤ 0,05 | ≥ 18/20 | nessuno centrale |
-   | Successo sul laboratorio virtuale con rumore realistico (PLAN §2.3) | ≤ 0,01 | ≤ 0,03 | — | — |
+   | Successo sul laboratorio virtuale con rumore realistico (PLAN §2.3) | ≤ 0,01 | ≤ 0,03 | - | - |
 
    La soglia reale è più larga perché include la variabilità di stesura e asciugatura, che il simulatore non modella.
 5. Separabili: `y_{i+1} − y_i ≥ k·σ` con `k = 2` (MATH §5.3, §9).
@@ -43,9 +43,9 @@ Stato: **aperta** (prima parte chiusa: default provvisorio) · 13 dicembre 2026 
 - MATH.md: nessuna formula cambiata.
 - Seconda parte (M4): confronto lineare-in-`red` contro lineare-in-`L*` sulla prima scansione reale, poi ADR.
 
-## Da chiedere a Piero / al laboratorio
+## Da chiedere all'utente / al laboratorio
 
-Risposte di Piero (13/12/2026): CyanoLUT esiste (link sopra); i libri non sono disponibili; si tiene il default "lineare nel rosso" e si decide in M4 con la prima scansione reale. Niente di aperto per la prima parte.
+Risposte dell'utente (13/12/2026): CyanoLUT esiste (link sopra); i libri non sono disponibili; si tiene il default "lineare nel rosso" e si decide in M4 con la prima scansione reale. Niente di aperto per la prima parte.
 
 ## Seconda parte (M4, 13/12/2026)
 

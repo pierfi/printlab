@@ -1,4 +1,4 @@
-# R-09 — TIFF a 16 bit, risoluzione, ICC
+# R-09 - TIFF a 16 bit, risoluzione, ICC
 
 Stato: chiusa (verifica manuale in GIMP da fare) · 13/12/2026 · M2
 
@@ -14,6 +14,6 @@ Teoria: [`docs/teoria/05-file-per-la-stampa.md`](../teoria/05-file-per-la-stampa
 
 Scrittura con `tifffile`, nessuna compressione (massima compatibilità con driver e RIP), nessun ICC incorporato (stampa senza gestione colore), tag `Software` e `ImageDescription` brevi e testuali. Il test di M2 rilegge ogni file sia con `tifffile` sia con Pillow.
 
-## Da chiedere a Piero
+## Da chiedere all'utente
 
 Aprire `CAL-01_sheet_v0_360ppi_MIRRORED.tif` in GIMP e controllare: Immagine → Dimensioni di stampa = 210 × 297 mm a 360 ppi; precisione 16 bit; nessun profilo incorporato.

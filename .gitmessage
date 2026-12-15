@@ -3,6 +3,6 @@
 # Ambito: M<n> (lavoro di milestone) oppure docs, test, fix, ci, chore, proposal.
 # Corpo (dopo una riga vuota): cosa è cambiato e perché, non come (lo dice il
 # diff). Se cambia una formula, indica la sezione di MATH.md aggiornata.
-# Valori provvisori e domande per Piero, se ce ne sono.
+# Valori provvisori e domande per l'utente, se ce ne sono.
 # Nessuna riga Co-Authored-By di Claude.
 # Le righe che iniziano con # vengono ignorate.

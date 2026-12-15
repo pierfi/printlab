@@ -1,24 +1,24 @@
-# Print Lab — Ricerche e studi da svolgere
+# Print Lab - Ricerche e studi da svolgere
 
 > Alcune funzionalità dipendono da fatti che non vanno indovinati: formati di file, comportamento di scanner e laboratori, scelte numeriche. Ogni ricerca qui sotto va chiusa **prima** della milestone che blocca (colonna *Blocca*), con un documento `docs/research/R-xx-titolo.md`.
 >
 > Regole:
 > - Distinguere sempre **fatto verificato** (con fonte), **ipotesi** e **decisione**.
 > - Preferire fonti primarie: specifiche, documentazione ufficiale, codice sorgente con licenza chiara, articoli tecnici.
-> - Se una ricerca richiede una prova fisica (stampa, scansione) o una domanda al laboratorio, scriverlo nella sezione *Da chiedere a Piero* invece di supporre.
+> - Se una ricerca richiede una prova fisica (stampa, scansione) o una domanda al laboratorio, scriverlo nella sezione *Da chiedere all'utente* invece di supporre.
 > - Se l'esito cambia una formula, aggiornare `MATH.md`; se cambia un'architettura, scrivere un ADR.
 
 ## Modello di documento
 
 ```markdown
-# R-xx — Titolo
+# R-xx - Titolo
 Stato: aperta | chiusa · Data · Milestone bloccate
 ## Domande
 ## Fatti verificati (con fonti)
 ## Ipotesi non verificate
 ## Decisione e motivazione
 ## Impatto su codice, test, MATH.md
-## Da chiedere a Piero / al laboratorio
+## Da chiedere all'utente / al laboratorio
 ```
 
 ## Riepilogo
@@ -46,7 +46,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R1 — Studio di CyanoLUT
+## R1 - Studio di CyanoLUT
 
 **Perché.** È il riferimento più vicino al nostro obiettivo, con licenza MIT. Conoscerlo bene evita errori e permette una verifica incrociata.
 
@@ -64,9 +64,9 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R2 — Formati di curve e LUT
+## R2 - Formati di curve e LUT
 
-**Perché.** Piero deve poter usare la curva anche in GIMP o Photoshop, e un export sbagliato produce negativi sbagliati senza errori evidenti.
+**Perché.** L'utente deve poter usare la curva anche in GIMP o Photoshop, e un export sbagliato produce negativi sbagliati senza errori evidenti.
 
 **Domande.**
 1. Struttura binaria esatta di `.acv` (versione, numero di curve, ordine output/input dei punti, intervallo dei valori, limite di punti).
@@ -82,7 +82,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R3 — Marker ArUco su pellicola e cianotipia
+## R3 - Marker ArUco su pellicola e cianotipia
 
 **Perché.** Il rilevamento automatico del foglio è il cuore di M3. I marker passano per stampa inkjet su pellicola, esposizione a contatto, sviluppo e scansione: bordi più morbidi, carta con texture, blu invece del nero.
 
@@ -97,11 +97,11 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 **Output atteso.** Benchmark sul simulatore (sfocatura gaussiana equivalente al contatto, texture di carta, rumore, gamma) che fissa dimensione dei marker e parametri; decisione in ADR.
 
-**Da chiedere a Piero.** Dopo la visita 2: una scansione reale per confermare il benchmark.
+**Da chiedere all'utente.** Dopo la visita 2: una scansione reale per confermare il benchmark.
 
 ---
 
-## R4 — Scanner del laboratorio e spazi di misura
+## R4 - Scanner del laboratorio e spazi di misura
 
 **Perché.** La misura viene da uno scanner che non controlliamo. Dobbiamo sapere cosa contengono i numeri del file.
 
@@ -117,27 +117,27 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 **Output atteso.** Spazi `lstar` e `density` implementati solo se c'è un modo affidabile per linearizzare; altrimenti restano disabilitati con messaggio chiaro.
 
-**Da chiedere a Piero / al laboratorio.** Modello di scanner, software, possibilità di preset, disponibilità a scansionare due volte la stessa stampa.
+**Da chiedere all'utente / al laboratorio.** Modello di scanner, software, possibilità di preset, disponibilità a scansionare due volte la stessa stampa.
 
 ---
 
-## R5 — Numerica monotona
+## R5 - Numerica monotona
 
 **Perché.** È la matematica che produce la curva: deve essere corretta, stabile e testata.
 
 **Domande.**
 1. PAVA pesato: implementazione O(N), gestione dei pareggi, confronto con `sklearn.isotonic.IsotonicRegression`.
-2. `scipy.interpolate.PchipInterpolator`: comportamento con tratti piatti, estrapolazione, derivate agli estremi; differenze con lo schema di Fritsch–Carlson originale.
+2. `scipy.interpolate.PchipInterpolator`: comportamento con tratti piatti, estrapolazione, derivate agli estremi; differenze con lo schema di Fritsch-Carlson originale.
 3. Inversione: griglia densa vs ricerca della radice; precisione e costo; trattamento dei plateau (scelta del punto, segnalazione).
 4. Proprietà da verificare con hypothesis e loro generatori (funzioni monotone casuali, rumore, plateau).
 
 **Da dove partire.** F. N. Fritsch, R. E. Carlson, *Monotone Piecewise Cubic Interpolation*, SIAM J. Numer. Anal. 17 (1980); documentazione SciPy; letteratura sulla regressione isotonica; il prototipo `docs/prototypes/math_check.py`.
 
-**Output atteso.** `core/tonal.py` con test di proprietà; nota sulle scelte numeriche in MATH §5–7 se cambiano.
+**Output atteso.** `core/tonal.py` con test di proprietà; nota sulle scelte numeriche in MATH §5-7 se cambiano.
 
 ---
 
-## R6 — Obiettivo tonale e soglie di accettazione
+## R6 - Obiettivo tonale e soglie di accettazione
 
 **Perché.** "Lineare" non significa niente finché non si dice *in quale spazio*. La scelta cambia l'aspetto delle stampe.
 
@@ -153,7 +153,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R7 — Tempo base e scurimento della cianotipia
+## R7 - Tempo base e scurimento della cianotipia
 
 **Perché.** Il tempo base è il riferimento dell'intera calibrazione; la cianotipia continua a scurirsi dopo il lavaggio.
 
@@ -169,7 +169,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R8 — Stampa dei negativi in laboratorio
+## R8 - Stampa dei negativi in laboratorio
 
 **Perché.** Il laboratorio è parte della catena. Un file "giusto" stampato nel modo sbagliato rende inutile la calibrazione.
 
@@ -187,7 +187,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R9 — TIFF a 16 bit, risoluzione, ICC
+## R9 - TIFF a 16 bit, risoluzione, ICC
 
 **Perché.** Un tag di risoluzione sbagliato fa stampare il foglio alla dimensione sbagliata; un profilo ICC inatteso fa applicare conversioni.
 
@@ -199,11 +199,11 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 **Da dove partire.** Documentazione di `tifffile` e Pillow; specifica TIFF 6.0 (tag di risoluzione).
 
-**Output atteso.** `io/images.py` con test di round-trip; file campione aperto in GIMP da Piero come verifica manuale.
+**Output atteso.** `io/images.py` con test di round-trip; file campione aperto in GIMP dall'utente come verifica manuale.
 
 ---
 
-## R10 — Negativi colorati e colore di blocco
+## R10 - Negativi colorati e colore di blocco
 
 **Perché.** Se l'inchiostro nero del laboratorio non blocca abbastanza UV (soprattutto per il Pt/Pd), un negativo colorato può allungare la gamma di densità.
 
@@ -215,9 +215,9 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R11 — QuadToneRIP e formato `.quad`
+## R11 - QuadToneRIP e formato `.quad`
 
-**Perché.** Solo se Piero comprerà una stampante Epson: correzione nel driver invece che nell'immagine.
+**Perché.** Solo se l'utente comprerà una stampante Epson: correzione nel driver invece che nell'immagine.
 
 **Domande.** Formato testuale `.quad` (canali, 256 valori, intestazioni); convenzione d'ingresso (positivo/negativo, 0 = nero?); come QTR applica una linearizzazione; QTR su Windows (QTRgui); licenza e costo di QTR.
 
@@ -227,7 +227,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R12 — Colorimetria per l'anteprima
+## R12 - Colorimetria per l'anteprima
 
 **Domande.** Conversione RGB scanner → Lab con e senza caratterizzazione; interpolazione tra gradini in Lab; peso della dipendenza `colour-science` vs funzioni scritte a mano; come etichettare onestamente un'anteprima non colorimetrica.
 
@@ -235,7 +235,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R13 — Streamlit in WSL2
+## R13 - Streamlit in WSL2
 
 **Domande.** Accesso a `localhost` da Windows; limiti di upload e come lavorare su file locali senza upload; visualizzazione di immagini a 16 bit (riduzione a 8 bit per l'anteprima); selezione di 4 angoli con il mouse (componente adatto); avvio con un comando (`printlab ui`).
 
@@ -243,21 +243,21 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R14 — Uniformità di esposizione e scala doppia
+## R14 - Uniformità di esposizione e scala doppia
 
-**Domande.** La media di due scale opposte compensa davvero un gradiente lineare? Quanto residuo lascia una vignettatura (calo radiale)? Serve una mappa di uniformità da un foglio esposto solo con pellicola trasparente? Come presentare il risultato a Piero (mappa, numero unico)?
+**Domande.** La media di due scale opposte compensa davvero un gradiente lineare? Quanto residuo lascia una vignettatura (calo radiale)? Serve una mappa di uniformità da un foglio esposto solo con pellicola trasparente? Come presentare il risultato all'utente (mappa, numero unico)?
 
 **Output atteso.** Validazione sul simulatore; soglia di `NONUNIFORM_EXPOSURE`; consiglio pratico nel report (distanza lampada, area utile).
 
 ---
 
-## R15 — Font ed etichette
+## R15 - Font ed etichette
 
 **Domande.** Font libero da includere nel pacchetto (licenza compatibile, es. DejaVu o Liberation), rendering con Pillow a dimensione fisica, leggibilità dopo specchiatura e contatto, dimensione minima del testo leggibile in cianotipia.
 
 ---
 
-## R16 — Lettura sicura delle immagini e RAW
+## R16 - Lettura sicura delle immagini e RAW
 
 **Domande.** Limiti di Pillow (`MAX_IMAGE_PIXELS`) e di `tifffile` contro file enormi o malformati; orientamento EXIF; gestione dei profili ICC in ingresso (conversione corretta in grigio); supporto RAW con `rawpy` (opzionale) e impostazioni di sviluppo neutre.
 
@@ -265,9 +265,9 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R17 — Foto del telefono come misura relativa
+## R17 - Foto del telefono come misura relativa
 
-**Perché.** Piero non ha uno scanner: una foto può aiutare per il tempo base o per un controllo rapido, non per la calibrazione.
+**Perché.** L'utente non ha uno scanner: una foto può aiutare per il tempo base o per un controllo rapido, non per la calibrazione.
 
 **Domande.** Quanto sono affidabili i confronti **nella stessa foto** (esposizione e bilanciamento automatici, HDR, nitidezza)? Il RAW del telefono migliora le cose? Condizioni minime di ripresa (luce diffusa, foto perpendicolare, cartoncino grigio nella foto).
 
@@ -275,7 +275,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 
 ---
 
-## R18 — Registro e contrazione della carta (Layer Lab)
+## R18 - Registro e contrazione della carta (Layer Lab)
 
 **Domande.** Quanto si deforma la carta bagnata tra due esposizioni (cianotipia su palladio)? Pre-restringimento; misura dello scarto con i marker; trasformazione affine o omografia solo per analisi.
 

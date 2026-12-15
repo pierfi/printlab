@@ -1,4 +1,4 @@
-# CLAUDE.md — Regole di lavoro per Print Lab
+# CLAUDE.md - Regole di lavoro per Print Lab
 
 Print Lab è uno strumento locale per calibrare negativi digitali per stampe a contatto (cianotipia, poi platino-palladio) e preparare negativi pronti da far stampare a un laboratorio fine art.
 
@@ -6,9 +6,9 @@ Questo file è il contesto condiviso da ogni istanza di Claude che lavora sul re
 
 ## Leggi prima di tutto
 
-1. `docs/PLAN.md` — obiettivi, architettura, milestone, criteri di accettazione.
-2. `docs/MATH.md` — convenzioni e formule. **Sono vincolanti.**
-3. `docs/RESEARCH.md` — ricerche da chiudere prima di alcune milestone.
+1. `docs/PLAN.md` - obiettivi, architettura, milestone, criteri di accettazione.
+2. `docs/MATH.md` - convenzioni e formule. **Sono vincolanti.**
+3. `docs/RESEARCH.md` - ricerche da chiudere prima di alcune milestone.
 
 ## Contesto dell'utente
 

@@ -65,7 +65,7 @@ def tone_colors(y: np.ndarray) -> list[str]:
 def number_it(value: float | None, digits: int = 3) -> str:
     """Italian decimal comma, no negative zero, dash for a missing value."""
     if value is None:
-        return "—"
+        return "-"
     text = f"{value:.{digits}f}"
     if float(text) == 0:
         text = text.lstrip("-")

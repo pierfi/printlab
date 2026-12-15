@@ -2,7 +2,7 @@
 
 ## Riflettanza e densità
 
-Una stampa si descrive con la **riflettanza** `R` (frazione di luce riflessa, 0–1) o con la **densità di riflessione**
+Una stampa si descrive con la **riflettanza** `R` (frazione di luce riflessa, 0-1) o con la **densità di riflessione**
 
 ```
 D = −log10(R)        D = 0 → riflette tutto;  D = 1 → riflette il 10 %;  D = 2 → l'1 %
@@ -12,7 +12,7 @@ La densità è la grandezza classica della sensitometria: le curve caratteristic
 
 ## Che cosa contiene una scansione
 
-Uno scanner misura la luce riflessa, ma il file **non** contiene la riflettanza lineare: i valori sono quasi sempre **codificati in gamma** (`v ≈ R^(1/γ)`, γ ≈ 1,8–2,4) per usare bene i livelli disponibili. Senza un riferimento noto (una scala di grigi di densità certificate scansionata insieme alla stampa) non si conosce la codifica esatta. Ne seguono due fatti:
+Uno scanner misura la luce riflessa, ma il file **non** contiene la riflettanza lineare: i valori sono quasi sempre **codificati in gamma** (`v ≈ R^(1/γ)`, γ ≈ 1,8-2,4) per usare bene i livelli disponibili. Senza un riferimento noto (una scala di grigi di densità certificate scansionata insieme alla stampa) non si conosce la codifica esatta. Ne seguono due fatti:
 
 - una correzione stimata e applicata **nello stesso spazio** funziona lo stesso, perché la catena di Print Lab richiede solo la monotonia della misura;
 - l'aggettivo "lineare" dell'obiettivo `g(p) = p` dipende dallo spazio: lineare nel valore codificato non è lineare in `D` né in `L*`. Per confrontare con la letteratura (densità) o lavorare percettivamente (`L*`) bisogna prima linearizzare lo scanner.

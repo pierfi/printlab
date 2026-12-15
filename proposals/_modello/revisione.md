@@ -21,4 +21,4 @@ Elenco concreto, citando la parte della proposta.
 
 ## Esito
 
-Raccomandazione e destinazione (milestone, ADR o ricerca). La decisione è di Piero.
+Raccomandazione e destinazione (milestone, ADR o ricerca). La decisione è dell'utente.

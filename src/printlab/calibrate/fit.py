@@ -1,4 +1,4 @@
-"""Measurements → normalized tones → monotone response → correction curve (MATH §3.4, §5–§7, §9).
+"""Measurements → normalized tones → monotone response → correction curve (MATH §3.4, §5-§7, §9).
 
 Pure computation on a ``SheetMeasurements``: no file I/O. ``printlab.experiment`` writes the
 profile and the report.

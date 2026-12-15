@@ -147,7 +147,7 @@ def test_noise_from_a_b_pairs() -> None:
 def test_number_it_and_tone_colors() -> None:
     assert number_it(-0.0001) == "0,000"
     assert number_it(0.1234, 2) == "0,12"
-    assert number_it(None) == "—"
+    assert number_it(None) == "-"
     dark, light = tone_colors(np.array([0.0, 1.0]))
     assert dark == "#1f3c6e"
     assert light == "#f3efe6"

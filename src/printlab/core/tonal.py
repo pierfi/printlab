@@ -1,4 +1,4 @@
-"""Monotone tonal math: normalization, PAVA, PCHIP, inversion, LUT, composition (MATH §3.4, §5–8).
+"""Monotone tonal math: normalization, PAVA, PCHIP, inversion, LUT, composition (MATH §3.4, §5-8).
 
 Conventions (MATH §1): ``p`` is the positive (0 = full blue/black, 1 = paper white), ``y`` the
 normalized measured tone (0 = Dmax, 1 = paper white). ``f``, ``g`` and ``c`` are all increasing.
@@ -152,7 +152,7 @@ class Response:
 
 
 def fit_response(p: ArrayLike, y: ArrayLike, w: ArrayLike | None = None) -> Response:
-    """Measurements ``(p_i, y_i, w_i)`` → monotone response ``f`` (MATH §5.1–5.2)."""
+    """Measurements ``(p_i, y_i, w_i)`` → monotone response ``f`` (MATH §5.1-5.2)."""
     pu, yu, wu = merge_duplicates(p, y, w)
     if pu.size < 2:
         raise ValueError("at least two distinct p values are needed to fit a response")
