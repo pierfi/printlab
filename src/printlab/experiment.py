@@ -16,7 +16,7 @@ from printlab.calibrate.diagnose import diagnose
 from printlab.calibrate.fit import FitError, WedgeFit, fit_measurements
 from printlab.calibrate.profile import build_profile
 from printlab.core.target import LINEAR, TargetSpec
-from printlab.io.exif import photo_evidence
+from printlab.io.exif import CAMERA_FORMATS, photo_evidence, sniff_format
 from printlab.io.hashing import sha256_file
 from printlab.io.images import MAX_INPUT_PIXELS, ImageReadError, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
@@ -392,18 +392,38 @@ def measured_sheet(exp_folder: Path, version: str | None) -> str:
     return "v0"
 
 
-def refuse_photo(scan: Path) -> None:
+def refuse_photo(scan: Path, *, camera_scan: bool = False) -> list[str]:
     """``measure`` works only on the lab scan (R-17, decision 7): a camera file, or an output of
-    ``basetime``, is refused before any reading. The absence of EXIF proves nothing (H5)."""
+    ``basetime``, is refused before any reading. The absence of EXIF proves nothing (H5).
+
+    ``camera_scan``: the lab digitizes with a camera (reproduction stand, RAW developed to TIFF),
+    so camera EXIF in a TIFF is expected. A camera format (JPEG, HEIF...) is still refused.
+    Returns the warnings to record with the measurements."""
+    fmt = sniff_format(scan)
     reasons = photo_evidence(scan)
+    accepted = []
+    if camera_scan and fmt not in CAMERA_FORMATS:
+        accepted = [r for r in reasons if r.startswith("EXIF")]
+        reasons = [r for r in reasons if r not in accepted]
     if scan.resolve().parent.name == BASETIME_FOLDER:
         reasons.append(f"file della cartella {BASETIME_FOLDER}")
     if reasons:
+        hint = (
+            ""
+            if fmt in CAMERA_FORMATS
+            else " Se il laboratorio digitalizza le stampe con una fotocamera da riproduzione "
+            "(TIFF con EXIF di fotocamera), usa --camera-scan."
+        )
         raise ExperimentError(
             f"INPUT_IS_PHOTO: {scan.name} sembra una foto ({'; '.join(reasons)}). Un profilo non "
             "si calcola mai da una foto del telefono: serve la scansione del laboratorio (TIFF, "
-            "passo 5). Per il tempo base usa 'printlab basetime'."
+            "passo 5). Per il tempo base usa 'printlab basetime'." + hint
         )
+    return [
+        f"Scansione fatta con una fotocamera ({r}, --camera-scan): luce e obiettivo devono "
+        "essere uniformi, senza correzioni automatiche."
+        for r in accepted
+    ]
 
 
 def measure_scan(
@@ -420,6 +440,7 @@ def measure_scan(
     force: bool = False,
     dest: Path | None = None,
     steps: tuple[str, str] | None = None,
+    camera_scan: bool = False,
 ) -> MeasureOutputs:
     """Step 6, first half: import the scan, locate the sheet, read every zone, write
     ``measurements.json`` and the control overlay (MATH §3).
@@ -428,8 +449,9 @@ def measure_scan(
     of ``version`` (the rescan of v0 in step 9, the paper change). ``steps``: the manifest steps
     of the scan and of the measurements (default 5/6 for v0, 9a/9b for later sheets)."""
     manifest = load_manifest(exp_folder)
-    if scan.is_file():
-        refuse_photo(scan)  # first of all: a profile never comes from a photo (R-17)
+    camera_warnings = (  # first of all: a profile never comes from a photo (R-17)
+        refuse_photo(scan, camera_scan=camera_scan) if scan.is_file() else []
+    )
     layout = load_layout(exp_folder, version)
     out = dest or exp_folder / folder_name("measure", version)
     json_path, overlay_path = out / MEASUREMENTS_FILE, out / OVERLAY_FILE
@@ -443,6 +465,7 @@ def measure_scan(
     except ValueError as exc:
         raise ExperimentError(str(exc)) from exc
     dpi_value, dpi_source, warnings = _parse_dpi(sc.info.ppi, dpi)
+    warnings += camera_warnings
     space = space or default_space(manifest.process)
     if sc.bits == 8:
         warnings.append(

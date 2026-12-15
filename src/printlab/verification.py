@@ -153,6 +153,7 @@ def verify_experiment(
     rescan_v0: Path | None = None,
     dpi: float | None = None,
     force: bool = False,
+    camera_scan: bool = False,
 ) -> VerifyOutputs:
     """Step 9b: the corrected print ``version`` against the first print v0 (MATH §9.1)."""
     manifest = load_manifest(exp_folder)
@@ -180,6 +181,7 @@ def verify_experiment(
             force=force,
             dest=out / "before",
             steps=("9a", "9b"),
+            camera_scan=camera_scan,
         )
         before_path, same_session = before_out.measurements_path, True
     else:
@@ -476,6 +478,7 @@ def check_paper_experiment(
     exposure_s: float | None = None,
     dpi: float | None = None,
     force: bool = False,
+    camera_scan: bool = False,
 ) -> PaperOutputs:
     """The paper change (Notion 06): the corrected film the user already has, printed on the
     new paper and scanned (MATH §9.2). With ``keep`` a derived profile records the new paper
@@ -507,6 +510,7 @@ def check_paper_experiment(
         force=force,
         dest=out,
         steps=("9a", "9b"),
+        camera_scan=camera_scan,
     )
     new = _fit(measured.measurements, target)
     reference = None if ref_meas is None else _fit(ref_meas, target)

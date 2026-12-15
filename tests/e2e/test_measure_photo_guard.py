@@ -53,8 +53,14 @@ def test_measure_refuses_a_renamed_jpeg_and_a_camera_tiff(tmp_path: Path) -> Non
         cam, np.zeros((8, 8, 3), np.uint16), photometric="rgb",
         extratags=[(33437, 5, 1, (18, 10), True)],
     )  # fmt: skip
-    with pytest.raises(ExperimentError, match="FNumber"):
+    with pytest.raises(ExperimentError, match=r"FNumber.*--camera-scan"):
         refuse_photo(cam)
+    # the lab digitizes with a reproduction camera: accepted on request, with a warning
+    warnings = refuse_photo(cam, camera_scan=True)
+    assert len(warnings) == 1
+    assert "fotocamera" in warnings[0]
+    with pytest.raises(ExperimentError, match="formato JPEG"):
+        refuse_photo(renamed, camera_scan=True)  # never a camera format
 
 
 def test_measure_refuses_basetime_outputs(tmp_path: Path) -> None:

@@ -66,6 +66,9 @@ class BasetimeOutputs:
     record: BasetimeRecord
     saved: bool
     """The base time went into the manifest (``save`` asked and no error in the photo)."""
+    kept_s: float | None = None
+    """A base time already in the manifest, from an earlier reading or set by hand, left as it
+    is because this reading was not saved: it is not the one in ``basetime.json``."""
 
 
 def _now() -> datetime:
@@ -281,6 +284,7 @@ def run_basetime(
     record_file(manifest, exp_folder, preview, "basetime-preview", STEP)
     record_file(manifest, exp_folder, report, "basetime-report", STEP)
     saved = save and not result.errors
+    kept = None
     if saved:
         manifest.basetime_s = result.t_base_s
         mark_step(manifest, STEP, day or date.today())
@@ -288,5 +292,12 @@ def run_basetime(
             f"Tempo base {format_time(result.t_base_s)} dalla foto {photo.name} (misura "
             f"relativa, δ = {result.delta:.3f}); il giudizio visivo dopo 24 h prevale."
         )
+    elif manifest.basetime_s is not None:
+        # never cleared: it may be the user's visual judgement, which prevails
+        kept = manifest.basetime_s
+        manifest.notes.append(
+            f"Nuova lettura del tempo base dalla foto {photo.name}, non salvata: il manifest "
+            f"tiene {format_time(kept)}, che non viene da questa lettura."
+        )
     save_manifest(exp_folder, manifest)
-    return BasetimeOutputs(out, dest, json_path, preview, report, record, saved)
+    return BasetimeOutputs(out, dest, json_path, preview, report, record, saved, kept)

@@ -154,3 +154,35 @@ def test_seconds_unit(root: Path, tmp_path: Path) -> None:
     res = run(*args, "--unit", "s")
     assert res.exit_code == 0, res.output
     assert "Tempo base proposto: 10 min" in res.output
+
+
+def test_a_reading_not_saved_keeps_the_manifest_value_and_says_so(
+    root: Path, tmp_path: Path
+) -> None:
+    photo, crop = _photo(tmp_path / "strisce.jpg", "clean-edge")
+    assert run(*_args(root, photo, crop, "--save")).exit_code == 0
+    other_dir = tmp_path / "nuova"
+    other_dir.mkdir()
+    clipped, _ = _photo(other_dir / "bruciata.jpg", "clipped")
+    res = run(*_args(root, clipped, crop, "--save", "--force"))
+    assert res.exit_code == 1
+    assert "non viene da questa lettura" in res.output
+    m = ExperimentManifest.from_json((root / "CAL-01" / "manifest.json").read_bytes())
+    assert m.basetime_s == 600.0  # possibly the user's own judgement: never cleared
+    assert "non salvata" in m.notes[-1]
+
+
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("2,4,7,10", [2, 4, 7, 10]),
+        ("2 4 7", [2, 4, 7]),
+        ("0.5,1,1.5", [0.5, 1, 1.5]),
+        ("0,5;1;1,5", [0.5, 1, 1.5]),
+        ("0,5; 1 ;2", [0.5, 1, 2]),
+    ],
+)
+def test_times_accept_the_decimal_comma_with_semicolons(text: str, values: list[float]) -> None:
+    from printlab.cli import parse_times
+
+    assert parse_times(text) == values

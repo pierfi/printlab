@@ -412,6 +412,26 @@ def _numbers(text: str, count: int, what: str) -> list[float]:
     return values
 
 
+def parse_times(text: str) -> list[float]:
+    """``--times``: with ';' the comma is the Italian decimal separator ('0,5;1;1,5'), otherwise
+    it separates the values ('2,4,6' or '0.5,1,1.5'). Raises ValueError on anything else."""
+    if ";" in text:
+        parts = [v.strip().replace(",", ".") for v in text.split(";")]
+    else:
+        parts = re.split(r"[,\s]+", text.strip())
+    return [float(v) for v in parts if v]
+
+
+CameraScanOption = Annotated[
+    bool,
+    typer.Option(
+        "--camera-scan",
+        help="Il laboratorio digitalizza le stampe con una fotocamera da riproduzione: accetta "
+        "un TIFF con EXIF di fotocamera (mai un JPEG).",
+    ),
+]
+
+
 @app.command()
 def measure(
     experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
@@ -455,6 +475,7 @@ def measure(
         ),
     ] = None,
     force: Annotated[bool, typer.Option(help="Rifà una misura già esistente.")] = False,
+    camera_scan: CameraScanOption = False,
     root: RootOption = None,
 ) -> None:
     """Passo 6 (o 9b con --sheet v1): rileva il foglio nella scansione, misura le zone, scrive
@@ -489,6 +510,7 @@ def measure(
             flipped=flipped,
             paper=paper_rect,
             force=force,
+            camera_scan=camera_scan,
         )
     except ExperimentError as exc:
         typer.echo(str(exc), err=True)
@@ -605,6 +627,7 @@ def verify(
         float | None, typer.Option(help="Risoluzione della riscansione, se non la dichiara.")
     ] = None,
     force: Annotated[bool, typer.Option(help="Rifà una verifica già esistente.")] = False,
+    camera_scan: CameraScanOption = False,
     root: RootOption = None,
 ) -> None:
     """Passo 9b: confronta la stampa corretta con la prima e decide: accettare, raffinare o
@@ -614,7 +637,12 @@ def verify(
     folder = _experiment(experiment_id, root)
     try:
         out = verify_experiment(
-            folder, version=sheet_version, rescan_v0=rescan_v0, dpi=dpi, force=force
+            folder,
+            version=sheet_version,
+            rescan_v0=rescan_v0,
+            dpi=dpi,
+            force=force,
+            camera_scan=camera_scan,
         )
     except ExperimentError as exc:
         typer.echo(str(exc), err=True)
@@ -723,6 +751,7 @@ def check_paper_cmd(
         float | None, typer.Option(help="Risoluzione della scansione, se non la dichiara.")
     ] = None,
     force: Annotated[bool, typer.Option(help="Rifà una prova già esistente.")] = False,
+    camera_scan: CameraScanOption = False,
     root: RootOption = None,
 ) -> None:
     """E se cambio carta? La curva regge se la scala corretta, stampata sulla carta nuova, sale
@@ -739,6 +768,7 @@ def check_paper_cmd(
             exposure_s=exposure_s,
             dpi=dpi,
             force=force,
+            camera_scan=camera_scan,
         )
     except ExperimentError as exc:
         typer.echo(str(exc), err=True)
@@ -810,7 +840,7 @@ def basetime(
         str,
         typer.Option(
             help="Tempi delle strisce esposte nell'ordine delle bande, senza la carta, es. "
-            "'2,4,6,8,10,12'."
+            "'2,4,6,8,10,12'. Con i decimali separa con ';': '0,5;1;1,5' (o '0.5,1,1.5')."
         ),
     ],
     paper: Annotated[
@@ -861,7 +891,7 @@ def basetime(
 
     folder = _experiment(experiment_id, root)
     try:
-        values = [float(v) for v in re.split(r"[;,\s]+", times.strip()) if v]
+        values = parse_times(times)
     except ValueError:
         values = []
     if len(values) < 2:
@@ -883,10 +913,10 @@ def basetime(
             folder,
             photo,
             times_s=[v * factor for v in values],
-            paper=paper.value,  # type: ignore[arg-type]
-            direction=direction.value,  # type: ignore[arg-type]
+            paper=paper.value,
+            direction=direction.value,
             crop=box,
-            paper_edge=None if paper_edge is None else paper_edge.value,  # type: ignore[arg-type]
+            paper_edge=None if paper_edge is None else paper_edge.value,
             hours_since_wash=hours_since_wash,
             peroxide=peroxide,
             save=save,
@@ -912,6 +942,12 @@ def basetime(
         typer.echo(f"Come rifare la foto: {SHOOTING_IT}")
     typer.echo(f"Anteprima da controllare: {out.preview}")
     typer.echo(f"Report: {out.report}")
+    if out.kept_s is not None:
+        typer.echo(
+            f"Il manifest tiene il tempo base {format_time(out.kept_s)}, che non viene da questa "
+            "lettura.",
+            err=True,
+        )
     if out.saved:
         typer.echo(
             f"Salvato nel manifest: tempo base {format_time(c.t_base_s)}, passo 3 fatto. "

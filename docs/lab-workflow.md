@@ -26,7 +26,7 @@ uv run printlab basetime CAL-01 strisce.jpg --times 2,4,6,8,10,12 --paper first 
     --paper-edge start --hours-since-wash 48 --no-peroxide
 ```
 
-- `--times`: i tempi delle strisce esposte **nell'ordine in cui compaiono nella foto**, senza la carta; in minuti (`--unit s` per i secondi). `--paper first|last`: la striscia mai esposta è la prima o l'ultima. `--direction horizontal`: strisce affiancate da sinistra a destra; `vertical`: dall'alto in basso.
+- `--times`: i tempi delle strisce esposte **nell'ordine in cui compaiono nella foto**, senza la carta; in minuti (`--unit s` per i secondi). Con i decimali si separa con il punto e virgola: `--times "0,5;1;1,5"` (oppure `0.5,1,1.5`). `--paper first|last`: la striscia mai esposta è la prima o l'ultima. `--direction horizontal`: strisce affiancate da sinistra a destra; `vertical`: dall'alto in basso.
 - `--crop x,y,l,a`: la zona delle strisce in pixel della foto, se la foto non è già ritagliata. Dentro il ritaglio ci sono solo le strisce, carta compresa.
 - `--paper-edge start|end`: una fascia in testa (o in fondo) a tutte le strisce, coperta per tutto il tempo. Dà un bianco carta per ogni striscia: compensa la luce non uniforme e permette al tool di accorgersene. Consigliata.
 - `--hours-since-wash` e `--peroxide/--no-peroxide`: senza perossido e prima di 24 h il blu non è ancora tornato, e il tool lo segnala.
@@ -57,6 +57,7 @@ uv run printlab measure CAL-01 /percorso/scansione.tif
 - Il bianco della carta si misura nel riquadro `REF_PAPER`, che durante l'esposizione (passo 4) va coperto con un cartoncino appoggiato sul vetro. Se il cartoncino manca, il riquadro esce blu e la misura lo segnala. Se invece la carta è più grande della pellicola e si è coperto un margine fuori dalla pellicola, lo si può indicare con `--paper x,y,l,h`: un rettangolo in mm nel riferimento del foglio, con l'origine nell'angolo in alto a sinistra della stampa, x verso destra e y verso il basso, valori negativi fuori dalla pellicola.
 - In `06_profile_v0/` escono `measurements.json`, con le letture grezze di ogni zona e le scale A e B separate, e `overlay.png`. **L'overlay va guardato**: il contorno magenta deve coincidere con i bordi della stampa, i rettangoli verdi stare dentro i gradini, quello azzurro sul bianco carta (`REF_PAPER`). Quelli arancioni sono zone con polvere o graffi, quelli rossi zone saturate.
 - Se i marker non si leggono: `--corners "x1,y1;x2,y2;x3,y3;x4,y4"`, cioè i centri dei 4 quadrati neri in pixel della scansione, in alto a sinistra, alto a destra, basso a destra, basso a sinistra, con l'etichetta in alto. Se la stampa è specchiata (la R si legge al contrario), aggiungere `--flipped`.
+- Se il laboratorio digitalizza le stampe con una fotocamera da riproduzione invece che con uno scanner, il TIFF porta l'EXIF della fotocamera e `measure` lo rifiuta come foto (`INPUT_IS_PHOTO`). Con `--camera-scan` lo accetta e lo annota negli avvisi della misura (vale anche per `verify --rescan-v0` e `check-paper`). Un JPEG resta sempre rifiutato.
 
 ## Passo 6 in pratica: la curva
 
