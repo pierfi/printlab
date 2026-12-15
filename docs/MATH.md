@@ -173,17 +173,83 @@ La formula vale in ogni spazio, con il segno giusto: in `density` la carta ha `m
 
 ## 4. Tempo base (passo 3)
 
-Il giudizio principale è **visivo** (Piero non ha uno scanner). Il tool offre un aiuto opzionale da scansione o da **una sola foto del telefono** delle strisce: nella stessa foto la luce è comune, quindi i confronti **relativi** tra strisce sono affidabili anche se i valori assoluti non lo sono.
+Il giudizio principale è **visivo**, sulle strisce asciutte (l'utente non ha uno scanner). `printlab basetime` è un aiuto opzionale da **una sola foto** del telefono (o da una scansione) delle strisce: nella stessa foto la luce è comune, quindi i confronti **relativi** tra strisce sono affidabili anche se i valori assoluti non lo sono (R-17). Il risultato è `trust: relative`: non produce profili né densità, e `measure` rifiuta le foto (`INPUT_IS_PHOTO`). La teoria è nel [capitolo 11](teoria/11-tempo-base.md).
 
-Per tempi `t_k` crescenti e misure normalizzate rispetto al bianco carta della stessa foto:
+### 4.1 Bande e zone di lettura
+
+L'immagine, ritagliata sulla zona delle strisce (`--crop x,y,l,a` in pixel, oppure un ritaglio fatto prima), contiene `N = K + 1` bande: `K` strisce esposte ai tempi `t_k` e una striscia di carta mai esposta, prima o ultima (`--paper first|last`). Le bande sono affiancate da sinistra a destra (`horizontal`) o dall'alto in basso (`vertical`); i tempi si danno nell'ordine delle bande.
+
+1. Profilo 1D: per ogni posizione lungo l'asse delle bande, la mediana del rosso lungo le strisce, smussata con una gaussiana di 0,02 bande.
+2. Si parte da `N` bande uguali. Ogni confine si sposta sul massimo del modulo del gradiente entro ±15% della larghezza di banda.
+3. Un confine tra due bande quasi uguali (differenza dei livelli < max(0,01; 4·σ del profilo)) non si vede: prende lo spostamento interpolato dei confini visibili.
+4. Se un confine netto (tre volte sopra quella soglia) cade oltre ±15%, oppure ha un secondo massimo più alto del 60% del primo, si torna alle bande uguali e si segnala `PHOTO_GEOMETRY`.
+5. ROI: il 60% centrale di ogni banda, nelle due direzioni. Un'anteprima PNG mostra bande e ROI in bianco e nero puri.
+
+### 4.2 Lettura di una striscia
+
+Sul rosso **codificato** (spazio `red`, §3.3, nessuna linearizzazione):
 
 ```
-d_k = 1 − m_k / m_paper                     # "quanto è blu" (0 = bianco)
-Δ_k = d_{k+1} − d_k
-t_base = min{ t_k : d_max − d_k ≤ δ }       con δ = max(0.02, 3·σ_d)
+m_k    = mediana(ROI_k)
+σ_m,k  = 1,4826 · MAD(mediane dei 4×4 blocchi della ROI) / √16      (minimo s_floor, §3.2)
+d_k    = 1 - m_k / m_paper,k                    # quanto è blu: 0 = carta
+σ_d,k  = √(σ_m,k² + σ_m,paper²) / m_paper,k     # ≈ √2 · σ_m / m_paper
+σ_d    = mediana sulle strisce di σ_d,k
 ```
 
-`σ_d` è il rumore stimato dalla dispersione interna delle strisce. Il report mostra la curva `d(t)` come nello schema del documento Notion (passo 3). Nessun modello parametrico è obbligatorio; un fit di saturazione `d(t) = d_∞ (1 − e^{−t/τ})` è solo un aiuto visivo (ricerca R7).
+Le mediane dei blocchi vedono la stesura e la luce dentro la striscia, che sono correlate nello spazio: la loro dispersione regge la correlazione, quella dei pixel (gonfiata dalla trama della carta) no. Il rapporto `m_k / m_paper` annulla il guadagno dell'esposizione automatica e del bilanciamento del bianco.
+
+**Carta locale** (`--paper-edge start|end`): una fascia in testa (o in fondo) a tutte le strisce, coperta per tutto il tempo, lunga il 15% della striscia. Allora `m_paper,k` è la mediana della fascia della stessa striscia e il rapporto annulla il gradiente di luce **tra** le strisce. Senza fascia `m_paper,k = m_paper`, la striscia carta, per tutte.
+
+### 4.3 Criterio
+
+Con le strisce in ordine di tempo:
+
+```
+δ      = max(0,02; 3·σ_d)
+d_max  = max d_k
+t_base = min{ t_k : d_max - d_k ≤ δ }
+```
+
+È il "tempo minimo per il blu massimo" (R-07): il primo tempo che non si distingue dal massimo. Il tempo base non è definito in modo netto; `δ` ne fissa il margine.
+
+**Equivalenza di δ.** Vicino alla Dmax della cianotipia (D 1,0-1,4 sopra la carta, carta ≈ 0,85 nel rosso), `δ = 0,02` nel rosso codificato vale circa 2 L* del rosso e **0,05-0,07 D**: il gradino "appena distinguibile" di Ware. In riflettanza lineare lo stesso numero varrebbe 0,09-0,22 D, troppo largo: per questo il criterio lavora sul valore codificato. Il report converte `δ` e il gradino `d_max - d_base` in densità con la decodifica sRGB (`linearization: srgb_approx`), **solo come informazione**:
+
+```
+D(d) = -log10( lin((1 - d) · m_paper) / lin(m_paper) ),   lin = decodifica sRGB (§3.3)
+```
+
+### 4.4 Controlli
+
+Forma della curva (il tempo base si calcola comunque su `d_max`):
+
+| Codice | Condizione | Che cosa dire |
+|---|---|---|
+| `BASETIME_NOT_REACHED` | `d_K - d_(K-1) > δ` | l'ultima striscia scurisce ancora: allungare i tempi |
+| `BASETIME_ALL_SATURATED` | `t_base` è il primo tempo | già la prima striscia è al massimo: accorciare i tempi |
+| `PHOTO_NONMONOTONIC` | dopo `t_base` la curva cala di più di `δ` rispetto al massimo raggiunto | ossidazione incompleta, riflessi, gradiente o tone mapping locale: il tool non sceglie |
+| `BASETIME_TOO_EARLY` | senza perossido e meno di 24 h dal lavaggio | il blu non è ancora tornato (R-07) |
+
+Foto (soglie iniziali, tarate sul simulatore `printlab.sim.striptest`):
+
+| Codice | Condizione | Gravità |
+|---|---|---|
+| `PHOTO_CLIPPED` | in una ROI più dello 0,5% dei pixel di un canale è ≤ 1/255 o ≥ 254/255 | errore se è un riferimento carta, altrimenti avviso |
+| `PHOTO_UNEVEN` | riferimenti carta (striscia carta e fasce coperte): `(max - min) / mediana > 3%` | errore oltre l'8% |
+| `PHOTO_SINGLE_PAPER` | un solo riferimento carta: l'uniformità non si può controllare | nota |
+| `PHOTO_EXPOSURE` | `m_paper < 0,35` oppure `> 0,97` | avviso |
+| `PHOTO_NOISY` | `σ_d > 0,02/3`: il rumore allarga `δ` oltre il minimo | avviso |
+| `PHOTO_GLARE` | più del 2% dei pixel di una striscia sopra `m_paper + 3·s_paper` | avviso |
+| `PHOTO_SMALL_ROI` | una ROI sotto i 2000 pixel | avviso |
+| `PHOTO_GEOMETRY` | bordi delle strisce non trovati (§4.1) | avviso |
+| `PHOTO_HDR` | EXIF `CustomRendered` ∈ {2, 3, 7} oppure `CompositeImage` ∈ {2, 3} | avviso |
+| `PHOTO_8BIT` | file a 8 bit | nota |
+
+Con un errore il tempo base non si salva nel manifest (`--save`). Con avvisi sulla foto il tool ripete le istruzioni di scatto (R-17, decisione 8).
+
+### 4.5 Fit di saturazione (indicativo)
+
+`d(t) = d_∞ (1 - e^(-t/τ))`, ai minimi quadrati pesati, è disegnato tratteggiato nel report come aiuto per l'occhio: non entra nel criterio e `τ` non si riporta. Con l'auto-mascheratura (il blu già formato scherma lo strato sotto) la coda reale è più lunga di un'esponenziale, che tende a dare `τ` troppo corto e `d_∞` troppo basso (R-07).
 
 ---
 

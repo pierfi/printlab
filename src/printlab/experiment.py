@@ -16,6 +16,7 @@ from printlab.calibrate.diagnose import diagnose
 from printlab.calibrate.fit import FitError, WedgeFit, fit_measurements
 from printlab.calibrate.profile import build_profile
 from printlab.core.target import LINEAR, TargetSpec
+from printlab.io.exif import photo_evidence
 from printlab.io.hashing import sha256_file
 from printlab.io.images import MAX_INPUT_PIXELS, ImageReadError, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
@@ -51,6 +52,8 @@ _VN_FOLDERS: dict[FolderKind, str] = {
     "profile": "09_profile_v{n}",
     "verify": "09_verify_v{n}",
 }
+BASETIME_FOLDER = "03_basetime"
+"""Step 3: photo of the strip test and its relative reading (``printlab basetime``)."""
 MEASUREMENTS_FILE = "measurements.json"
 OVERLAY_FILE = "overlay.png"
 PROFILE_FILE = "profile.json"
@@ -384,6 +387,20 @@ def measured_sheet(exp_folder: Path, version: str | None) -> str:
     return "v0"
 
 
+def refuse_photo(scan: Path) -> None:
+    """``measure`` works only on the lab scan (R-17, decision 7): a camera file, or an output of
+    ``basetime``, is refused before any reading. The absence of EXIF proves nothing (H5)."""
+    reasons = photo_evidence(scan)
+    if scan.resolve().parent.name == BASETIME_FOLDER:
+        reasons.append(f"file della cartella {BASETIME_FOLDER}")
+    if reasons:
+        raise ExperimentError(
+            f"INPUT_IS_PHOTO: {scan.name} sembra una foto ({'; '.join(reasons)}). Un profilo non "
+            "si calcola mai da una foto del telefono: serve la scansione del laboratorio (TIFF, "
+            "passo 5). Per il tempo base usa 'printlab basetime'."
+        )
+
+
 def measure_scan(
     exp_folder: Path,
     scan: Path,
@@ -400,6 +417,8 @@ def measure_scan(
     """Step 6, first half: import the scan, locate the sheet, read every zone, write
     ``measurements.json`` and the control overlay (MATH §3)."""
     manifest = load_manifest(exp_folder)
+    if scan.is_file():
+        refuse_photo(scan)  # first of all: a profile never comes from a photo (R-17)
     layout = load_layout(exp_folder, version)
     out = exp_folder / folder_name("measure", version)
     json_path, overlay_path = out / MEASUREMENTS_FILE, out / OVERLAY_FILE

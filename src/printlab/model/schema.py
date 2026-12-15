@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from printlab.model.base import PrintlabModel
+from printlab.model.basetime import BasetimeRecord
 from printlab.model.experiment import ExperimentManifest
 from printlab.model.layout import SheetLayout
 from printlab.model.measurement import SheetMeasurements
@@ -16,6 +17,7 @@ SCHEMAS: dict[str, type[PrintlabModel]] = {
     "experiment": ExperimentManifest,
     "measurements": SheetMeasurements,
     "negative": NegativeManifest,
+    "basetime": BasetimeRecord,
 }
 
 

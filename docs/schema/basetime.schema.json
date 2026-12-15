@@ -1,0 +1,695 @@
+{
+  "$defs": {
+    "BandGeometry": {
+      "additionalProperties": false,
+      "properties": {
+        "bands": {
+          "minimum": 3,
+          "title": "Bands",
+          "type": "integer"
+        },
+        "boundaries_px": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Boundaries Px",
+          "type": "array"
+        },
+        "direction": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "edge_fraction": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 0.5,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edge Fraction"
+        },
+        "equal_bands": {
+          "title": "Equal Bands",
+          "type": "boolean"
+        },
+        "paper": {
+          "enum": [
+            "first",
+            "last"
+          ],
+          "title": "Paper",
+          "type": "string"
+        },
+        "paper_edge": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "end"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paper Edge"
+        },
+        "roi_fraction": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Roi Fraction",
+          "type": "number"
+        }
+      },
+      "required": [
+        "direction",
+        "paper",
+        "bands",
+        "boundaries_px",
+        "equal_bands",
+        "roi_fraction"
+      ],
+      "title": "BandGeometry",
+      "type": "object"
+    },
+    "BandReadingModel": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "minimum": 0,
+          "title": "Band",
+          "type": "integer"
+        },
+        "clipped": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Clipped",
+          "type": "number"
+        },
+        "d": {
+          "title": "D",
+          "type": "number"
+        },
+        "density_approx": {
+          "title": "Density Approx",
+          "type": "number"
+        },
+        "edge_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edge M"
+        },
+        "edge_roi_px": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edge Roi Px"
+        },
+        "glare": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Glare",
+          "type": "number"
+        },
+        "m": {
+          "title": "M",
+          "type": "number"
+        },
+        "m_paper": {
+          "exclusiveMinimum": 0,
+          "title": "M Paper",
+          "type": "number"
+        },
+        "n_px": {
+          "exclusiveMinimum": 0,
+          "title": "N Px",
+          "type": "integer"
+        },
+        "roi_px": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Roi Px",
+          "type": "array"
+        },
+        "role": {
+          "enum": [
+            "paper",
+            "strip"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "s": {
+          "minimum": 0,
+          "title": "S",
+          "type": "number"
+        },
+        "sigma_d": {
+          "minimum": 0,
+          "title": "Sigma D",
+          "type": "number"
+        },
+        "sigma_m": {
+          "minimum": 0,
+          "title": "Sigma M",
+          "type": "number"
+        },
+        "time_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time S"
+        }
+      },
+      "required": [
+        "band",
+        "role",
+        "roi_px",
+        "n_px",
+        "m",
+        "sigma_m",
+        "s",
+        "m_paper",
+        "d",
+        "sigma_d",
+        "density_approx",
+        "clipped",
+        "glare"
+      ],
+      "title": "BandReadingModel",
+      "type": "object"
+    },
+    "BasetimeSource": {
+      "additionalProperties": false,
+      "properties": {
+        "bits": {
+          "enum": [
+            8,
+            16
+          ],
+          "title": "Bits",
+          "type": "integer"
+        },
+        "channels": {
+          "enum": [
+            1,
+            3
+          ],
+          "title": "Channels",
+          "type": "integer"
+        },
+        "crop_px": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Crop Px"
+        },
+        "exif": {
+          "$ref": "#/$defs/PhotoExifSummary"
+        },
+        "format": {
+          "enum": [
+            "TIFF",
+            "PNG",
+            "JPEG"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "phone_photo",
+            "scan"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "orientation": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Orientation",
+          "type": "integer"
+        },
+        "original_name": {
+          "title": "Original Name",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_px": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Size Px",
+          "type": "array"
+        },
+        "trust": {
+          "const": "relative",
+          "default": "relative",
+          "title": "Trust",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "original_name",
+        "sha256",
+        "format",
+        "bits",
+        "channels",
+        "size_px",
+        "orientation",
+        "kind"
+      ],
+      "title": "BasetimeSource",
+      "type": "object"
+    },
+    "Criterion": {
+      "additionalProperties": false,
+      "description": "``t_base = min{t_k : d_max - d_k <= delta}``, ``delta = max(0.02, 3 sigma_d)``.",
+      "properties": {
+        "base_band": {
+          "minimum": 0,
+          "title": "Base Band",
+          "type": "integer"
+        },
+        "d_max": {
+          "title": "D Max",
+          "type": "number"
+        },
+        "delta": {
+          "exclusiveMinimum": 0,
+          "title": "Delta",
+          "type": "number"
+        },
+        "delta_density_approx": {
+          "title": "Delta Density Approx",
+          "type": "number"
+        },
+        "delta_floor": {
+          "exclusiveMinimum": 0,
+          "title": "Delta Floor",
+          "type": "number"
+        },
+        "rule": {
+          "const": "min t: d_max - d <= delta",
+          "default": "min t: d_max - d <= delta",
+          "title": "Rule",
+          "type": "string"
+        },
+        "sigma_d": {
+          "minimum": 0,
+          "title": "Sigma D",
+          "type": "number"
+        },
+        "space": {
+          "const": "red",
+          "default": "red",
+          "title": "Space",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "number"
+        },
+        "step_density_approx": {
+          "title": "Step Density Approx",
+          "type": "number"
+        },
+        "t_base_s": {
+          "exclusiveMinimum": 0,
+          "title": "T Base S",
+          "type": "number"
+        },
+        "uneven": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uneven"
+        }
+      },
+      "required": [
+        "sigma_d",
+        "delta_floor",
+        "delta",
+        "d_max",
+        "t_base_s",
+        "base_band",
+        "step",
+        "delta_density_approx",
+        "step_density_approx"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Code",
+          "type": "string"
+        },
+        "message_it": {
+          "title": "Message It",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message_it"
+      ],
+      "title": "Diagnostic",
+      "type": "object"
+    },
+    "IndicativeFit": {
+      "additionalProperties": false,
+      "description": "Saturation curve drawn in the report as a visual aid; never used for ``t_base``.",
+      "properties": {
+        "d_inf": {
+          "title": "D Inf",
+          "type": "number"
+        },
+        "indicative": {
+          "const": true,
+          "default": true,
+          "title": "Indicative",
+          "type": "boolean"
+        },
+        "model": {
+          "const": "d_inf*(1-exp(-t/tau))",
+          "default": "d_inf*(1-exp(-t/tau))",
+          "title": "Model",
+          "type": "string"
+        },
+        "note_it": {
+          "default": "indicativo, non usato per il tempo base",
+          "title": "Note It",
+          "type": "string"
+        },
+        "tau_s": {
+          "exclusiveMinimum": 0,
+          "title": "Tau S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "d_inf",
+        "tau_s"
+      ],
+      "title": "IndicativeFit",
+      "type": "object"
+    },
+    "PhotoExifSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "camera_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Camera Tags",
+          "type": "array"
+        },
+        "composite_image": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Composite Image"
+        },
+        "custom_rendered": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Custom Rendered"
+        },
+        "make": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Make"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "software": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Software"
+        }
+      },
+      "title": "PhotoExifSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "bands": {
+      "items": {
+        "$ref": "#/$defs/BandReadingModel"
+      },
+      "title": "Bands",
+      "type": "array"
+    },
+    "created": {
+      "format": "date-time",
+      "title": "Created",
+      "type": "string"
+    },
+    "criterion": {
+      "$ref": "#/$defs/Criterion"
+    },
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "title": "Diagnostics",
+      "type": "array"
+    },
+    "experiment_id": {
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "fit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IndicativeFit"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "geometry": {
+      "$ref": "#/$defs/BandGeometry"
+    },
+    "hours_since_wash": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Hours Since Wash"
+    },
+    "linearization": {
+      "const": "srgb_approx",
+      "default": "srgb_approx",
+      "title": "Linearization",
+      "type": "string"
+    },
+    "note_it": {
+      "default": "Misura relativa: il giudizio visivo sulle strisce asciutte, dopo 24 h, prevale.",
+      "title": "Note It",
+      "type": "string"
+    },
+    "peroxide": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Peroxide"
+    },
+    "schema": {
+      "const": "printlab.basetime/1",
+      "default": "printlab.basetime/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/BasetimeSource"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "experiment_id",
+    "created",
+    "tool_version",
+    "source",
+    "geometry",
+    "bands",
+    "criterion"
+  ],
+  "title": "BasetimeRecord",
+  "type": "object"
+}
