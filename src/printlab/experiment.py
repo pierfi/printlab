@@ -3,6 +3,7 @@
 Generated files can be regenerated with ``force``; input files (scans, photos) are never written.
 """
 
+import re
 import shutil
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -15,6 +16,7 @@ from printlab.calibrate.diagnose import diagnose
 from printlab.calibrate.fit import FitError, WedgeFit, fit_measurements
 from printlab.calibrate.profile import build_profile
 from printlab.core.target import LINEAR, TargetSpec
+from printlab.io.exif import CAMERA_FORMATS, photo_evidence, sniff_format
 from printlab.io.hashing import sha256_file
 from printlab.io.images import MAX_INPUT_PIXELS, ImageReadError, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
@@ -34,9 +36,24 @@ from printlab.targets.sheet import PAGE_SIZES_MM, SheetSpec, build_sheet
 from printlab.version import __version__
 
 MANIFEST = "manifest.json"
-SHEET_FOLDER = {"v0": "02_sheet_v0", "v1": "07_sheet_v1"}
-SCAN_FOLDER = {"v0": "05_scan_v0"}
-PROFILE_FOLDER = {"v0": "06_profile_v0"}
+MAX_VERSION = 9
+"""Sheets v0..v9: more than a few refinements means the chain is not stable (MATH §8)."""
+FolderKind = Literal["sheet", "scan", "measure", "profile", "verify"]
+_V0_FOLDERS: dict[FolderKind, str] = {
+    "sheet": "02_sheet_v0",
+    "scan": "05_scan_v0",
+    "measure": "06_profile_v0",
+    "profile": "06_profile_v0",
+}
+_VN_FOLDERS: dict[FolderKind, str] = {
+    "sheet": "07_sheet_v{n}",
+    "scan": "09_scan_v{n}",
+    "measure": "09_measure_v{n}",
+    "profile": "09_profile_v{n}",
+    "verify": "09_verify_v{n}",
+}
+BASETIME_FOLDER = "03_basetime"
+"""Step 3: photo of the strip test and its relative reading (``printlab basetime``)."""
 MEASUREMENTS_FILE = "measurements.json"
 OVERLAY_FILE = "overlay.png"
 PROFILE_FILE = "profile.json"
@@ -46,6 +63,25 @@ DPI_MISMATCH = 0.01
 
 class ExperimentError(Exception):
     """A problem the user can fix; the message is in Italian."""
+
+
+def version_index(version: str) -> int:
+    """``"v3"`` -> 3. Sheet ``vN`` is printed with the correction of profile ``v(N-1)``."""
+    m = re.fullmatch(r"v([0-9])", version)
+    if m is None or int(m.group(1)) > MAX_VERSION:
+        raise ExperimentError(f"versione '{version}' non valida: usa v0, v1, ... v{MAX_VERSION}")
+    return int(m.group(1))
+
+
+def folder_name(kind: FolderKind, version: str) -> str:
+    """Folder of an experiment step (PLAN §5.3, ADR-002). Version 0 lives in the folders of
+    steps 2-6; every later version in those of steps 7-9 (``07_sheet_v1``, ``09_scan_v1`` ...)."""
+    n = version_index(version)
+    if n == 0:
+        if kind not in _V0_FOLDERS:
+            raise ExperimentError("la verifica confronta un foglio corretto (v1 o successivo)")
+        return _V0_FOLDERS[kind]
+    return _VN_FOLDERS[kind].format(n=n)
 
 
 def _now() -> datetime:
@@ -64,7 +100,7 @@ def save_manifest(folder: Path, manifest: ExperimentManifest) -> None:
 
 
 def record_file(
-    manifest: ExperimentManifest, folder: Path, path: Path, role: str, step: str
+    manifest: ExperimentManifest, folder: Path, path: Path, role: str, step: str | None
 ) -> None:
     """Add (or replace, for regenerated outputs) the record of a file with its hash."""
     rel = path.relative_to(folder).as_posix()
@@ -146,13 +182,16 @@ def generate_sheet(
     layout + print card. Format defaults come from the manifest (v0) or from the v0 sheet (v1),
     so that the two sheets differ only by the curve."""
     manifest = load_manifest(exp_folder)
-    if version not in SHEET_FOLDER:
-        raise ExperimentError(f"versione '{version}' non supportata")
-    if (version == "v1") != (profile is not None):
+    corrected = version_index(version) > 0
+    if profile is not None and corrected:
+        check_sheet_version(manifest.id, profile.profile.id, version)
+    if corrected != (profile is not None):
         raise ExperimentError(
-            "il foglio v1 (passo 7a) richiede un profilo, il foglio v0 non ne usa"
+            f"il foglio {version} (passo 7a) richiede un profilo, il foglio v0 non ne usa"
+            if corrected
+            else "il foglio v0 non usa profili: con --profile si genera un foglio corretto"
         )
-    out = exp_folder / SHEET_FOLDER[version]
+    out = exp_folder / folder_name("sheet", version)
     if out.exists() and not force:
         raise ExperimentError(
             f"{out} esiste già: usa --force per rigenerare il foglio (i file generati "
@@ -165,7 +204,7 @@ def generate_sheet(
         )
     fmt = manifest.chain.file_format
     base_ppi, base_bits, base_mode, base_page, base_steps = fmt.ppi, fmt.bits, fmt.mode, "a4", 21
-    if version == "v1":
+    if corrected:
         v0 = load_layout(exp_folder, "v0")
         base_ppi, base_bits, base_mode = v0.page.ppi, v0.file.bits, v0.file.mode
         base_steps = len(v0.wedge_patches("A"))
@@ -210,7 +249,7 @@ def generate_sheet(
     layout_path = out / spec.layout_name
     layout_path.write_text(layout.to_json(), encoding="utf-8")
 
-    step = "2a" if version == "v0" else "7a"
+    step = "7a" if corrected else "2a"
     record_file(manifest, exp_folder, tiff, "sheet", step)
     record_file(manifest, exp_folder, layout_path, "layout", step)
     if photo_path is not None and mono is not None:
@@ -260,14 +299,14 @@ def write_cards(
 def generate_labcard(exp_folder: Path, kind: CardKind, version: str = "v0") -> list[Path]:
     manifest = load_manifest(exp_folder)
     layout = load_layout(exp_folder, version)
-    out = exp_folder / SHEET_FOLDER[version]
+    out = exp_folder / folder_name("sheet", version)
     written = write_cards(exp_folder, manifest, layout, out, (kind,), version)
     save_manifest(exp_folder, manifest)
     return written
 
 
 def load_layout(exp_folder: Path, version: str = "v0") -> SheetLayout:
-    out = exp_folder / SHEET_FOLDER.get(version, "")
+    out = exp_folder / folder_name("sheet", version)
     layouts = sorted(out.glob("*.layout.json")) if out.is_dir() else []
     if not layouts:
         raise ExperimentError(
@@ -281,24 +320,33 @@ def default_space(process: Process) -> MeasurementSpace:
     return "red" if process == Process.CYANOTYPE_CLASSIC else "luma"
 
 
-def import_scan(exp_folder: Path, scan: Path, version: str = "v0") -> Path:
-    """Copy the scan into the experiment (step 5 folder) unless it is already there. The
-    original is never modified; an existing copy with different content is never replaced."""
+def scan_destination(
+    exp_folder: Path, scan: Path, version: str = "v0", folder: Path | None = None
+) -> Path:
+    """Where the scan is kept in the experiment (step 5 or 9a folder, or ``folder``). Refuses a
+    missing file and a different file already stored under the same name: scans are never
+    replaced."""
     if not scan.is_file():
         raise ExperimentError(f"scansione non trovata: {scan}")
-    dest_dir = exp_folder / SCAN_FOLDER[version]
-    dest = dest_dir / scan.name
-    if scan.resolve() == dest.resolve():
-        return dest
-    if dest.exists():
-        if sha256_file(dest) != sha256_file(scan):
-            raise ExperimentError(
-                f"{dest} esiste già con un contenuto diverso: le scansioni non si sovrascrivono. "
-                "Rinomina il nuovo file."
-            )
-        return dest
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(scan, dest)
+    dest = (folder or exp_folder / folder_name("scan", version)) / scan.name
+    replaced = dest.exists() and scan.resolve() != dest.resolve()
+    if replaced and sha256_file(dest) != sha256_file(scan):
+        raise ExperimentError(
+            f"{dest} esiste già con un contenuto diverso: le scansioni non si sovrascrivono. "
+            "Rinomina il nuovo file."
+        )
+    return dest
+
+
+def import_scan(
+    exp_folder: Path, scan: Path, version: str = "v0", folder: Path | None = None
+) -> Path:
+    """Copy the scan into the experiment unless it is already there. The original is never
+    modified; an existing copy with different content is never replaced."""
+    dest = scan_destination(exp_folder, scan, version, folder)
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(scan, dest)
     return dest
 
 
@@ -329,6 +377,55 @@ def _parse_dpi(
     return info_ppi[0], "file", warnings
 
 
+def measured_sheet(exp_folder: Path, version: str | None) -> str:
+    """The sheet a scan shows: as given, or v0 while no corrected sheet exists. Once there is
+    one, the user must say which print was scanned: a wrong guess would overwrite measures."""
+    if version is not None:
+        return version
+    corrected = sorted(p.name for p in exp_folder.glob("07_sheet_v*") if p.is_dir())
+    if corrected:
+        names = ", ".join(n.removeprefix("07_sheet_") for n in corrected)
+        raise ExperimentError(
+            f"l'esperimento ha anche fogli corretti ({names}): indica quale stampa è nella "
+            "scansione con --sheet v0, --sheet v1..."
+        )
+    return "v0"
+
+
+def refuse_photo(scan: Path, *, camera_scan: bool = False) -> list[str]:
+    """``measure`` works only on the lab scan (R-17, decision 7): a camera file, or an output of
+    ``basetime``, is refused before any reading. The absence of EXIF proves nothing (H5).
+
+    ``camera_scan``: the lab digitizes with a camera (reproduction stand, RAW developed to TIFF),
+    so camera EXIF in a TIFF is expected. A camera format (JPEG, HEIF...) is still refused.
+    Returns the warnings to record with the measurements."""
+    fmt = sniff_format(scan)
+    reasons = photo_evidence(scan)
+    accepted = []
+    if camera_scan and fmt not in CAMERA_FORMATS:
+        accepted = [r for r in reasons if r.startswith("EXIF")]
+        reasons = [r for r in reasons if r not in accepted]
+    if scan.resolve().parent.name == BASETIME_FOLDER:
+        reasons.append(f"file della cartella {BASETIME_FOLDER}")
+    if reasons:
+        hint = (
+            ""
+            if fmt in CAMERA_FORMATS
+            else " Se il laboratorio digitalizza le stampe con una fotocamera da riproduzione "
+            "(TIFF con EXIF di fotocamera), usa --camera-scan."
+        )
+        raise ExperimentError(
+            f"INPUT_IS_PHOTO: {scan.name} sembra una foto ({'; '.join(reasons)}). Un profilo non "
+            "si calcola mai da una foto del telefono: serve la scansione del laboratorio (TIFF, "
+            "passo 5). Per il tempo base usa 'printlab basetime'." + hint
+        )
+    return [
+        f"Scansione fatta con una fotocamera ({r}, --camera-scan): luce e obiettivo devono "
+        "essere uniformi, senza correzioni automatiche."
+        for r in accepted
+    ]
+
+
 def measure_scan(
     exp_folder: Path,
     scan: Path,
@@ -341,25 +438,38 @@ def measure_scan(
     flipped: bool = False,
     paper: RectMM | None = None,
     force: bool = False,
+    dest: Path | None = None,
+    steps: tuple[str, str] | None = None,
+    camera_scan: bool = False,
 ) -> MeasureOutputs:
     """Step 6, first half: import the scan, locate the sheet, read every zone, write
-    ``measurements.json`` and the control overlay (MATH §3)."""
+    ``measurements.json`` and the control overlay (MATH §3).
+
+    ``dest``: one folder for the scan copy and the measurements, instead of the step folders
+    of ``version`` (the rescan of v0 in step 9, the paper change). ``steps``: the manifest steps
+    of the scan and of the measurements (default 5/6 for v0, 9a/9b for later sheets)."""
     manifest = load_manifest(exp_folder)
-    if version not in SCAN_FOLDER:
-        raise ExperimentError(f"versione '{version}' non ancora supportata (M5)")
+    camera_warnings = (  # first of all: a profile never comes from a photo (R-17)
+        refuse_photo(scan, camera_scan=camera_scan) if scan.is_file() else []
+    )
     layout = load_layout(exp_folder, version)
-    out = exp_folder / PROFILE_FOLDER[version]
+    out = dest or exp_folder / folder_name("measure", version)
     json_path, overlay_path = out / MEASUREMENTS_FILE, out / OVERLAY_FILE
     if json_path.exists() and not force:
         raise ExperimentError(
             f"{json_path} esiste già: usa --force per rifare la misura (la scansione resta)."
         )
-    copy = import_scan(exp_folder, scan, version)
+    scan_destination(exp_folder, scan, version, dest)  # fail early, before any work
     try:
-        sc = read_scan(copy)
+        sc = read_scan(scan)  # read-only; the copy is made once the sheet is found
     except ValueError as exc:
         raise ExperimentError(str(exc)) from exc
     dpi_value, dpi_source, warnings = _parse_dpi(sc.info.ppi, dpi)
+    warnings += camera_warnings
+    if space is None and version_index(version) > 0:
+        first = exp_folder / folder_name("measure", "v0") / MEASUREMENTS_FILE
+        if first.is_file():  # a corrected sheet is read like the first one (MATH §9.1)
+            space = SheetMeasurements.from_json(first.read_bytes()).space
     space = space or default_space(manifest.process)
     if sc.bits == 8:
         warnings.append(
@@ -395,6 +505,7 @@ def measure_scan(
         raise ExperimentError(str(exc)) from exc
     loc = result.location
     h, w = sc.data.shape[:2]
+    copy = import_scan(exp_folder, scan, version, dest)
     measurements = to_measurements(
         result,
         layout,
@@ -419,12 +530,13 @@ def measure_scan(
     json_path.write_text(measurements.to_json(), encoding="utf-8")
     draw_overlay(overlay_path, sc.red_or_gray(), layout, loc, result.zones, result.readings)
 
-    record_file(manifest, exp_folder, copy, "scan", "5")
-    record_file(manifest, exp_folder, json_path, "measurements", "6")
-    record_file(manifest, exp_folder, overlay_path, "overlay", "6")
-    step5 = next(s for s in manifest.steps if s.number == "5")
-    if step5.status == "todo":
-        mark_step(manifest, "5", date.today())
+    scan_step, measure_step = steps or (("9a", "9b") if version_index(version) > 0 else ("5", "6"))
+    record_file(manifest, exp_folder, copy, "scan", scan_step)
+    record_file(manifest, exp_folder, json_path, "measurements", measure_step)
+    record_file(manifest, exp_folder, overlay_path, "overlay", measure_step)
+    step = next(s for s in manifest.steps if s.number == scan_step)
+    if step.status == "todo":
+        mark_step(manifest, scan_step, date.today())
     save_manifest(exp_folder, manifest)
     return MeasureOutputs(copy, json_path, overlay_path, measurements)
 
@@ -442,6 +554,30 @@ def profile_id(experiment_id: str, version: str) -> str:
     return f"{experiment_id.lower().replace('_', '-')}-{version}"
 
 
+def corrected_sheet_version(experiment_id: str, profile_ref: str) -> str:
+    """The sheet printed with profile ``<exp>-vK`` of this experiment is ``v(K+1)``; a profile
+    from another experiment (or a derived one) gives the first corrected sheet, ``v1``."""
+    for k in range(MAX_VERSION + 1):
+        if profile_ref == profile_id(experiment_id, f"v{k}"):
+            if k == MAX_VERSION:
+                raise ExperimentError(
+                    f"oltre v{MAX_VERSION} non si va: tanti giri vogliono dire che la catena "
+                    "non è stabile. Torna al passo 1 (ADR-002)."
+                )
+            return f"v{k + 1}"
+    return "v1"
+
+
+def check_sheet_version(experiment_id: str, profile_ref: str, version: str) -> None:
+    """A profile of this experiment fixes the sheet it is printed on (ADR-002)."""
+    expected = corrected_sheet_version(experiment_id, profile_ref)
+    own = any(profile_ref == profile_id(experiment_id, f"v{k}") for k in range(MAX_VERSION))
+    if own and version != expected:
+        raise ExperimentError(
+            f"il profilo {profile_ref} si stampa sul foglio {expected}, non su {version}"
+        )
+
+
 def fit_profile(
     exp_folder: Path,
     *,
@@ -452,9 +588,11 @@ def fit_profile(
     """Step 6, second half: from ``measurements.json`` to a draft profile and the HTML report
     (MATH §3.4–§7, diagnoses of §5.3–§5.4)."""
     manifest = load_manifest(exp_folder)
-    if version not in PROFILE_FOLDER:
-        raise ExperimentError(f"versione '{version}' non ancora supportata (M5)")
-    out = exp_folder / PROFILE_FOLDER[version]
+    if version_index(version) != 0:
+        raise ExperimentError(
+            f"le misure {version} vengono da un foglio corretto: usa 'printlab refine'"
+        )
+    out = exp_folder / folder_name("profile", version)
     json_path = out / MEASUREMENTS_FILE
     if not json_path.is_file():
         raise ExperimentError(

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ experiment_id }} · {{ title }}</title>
+{% include "_style.html.j2" %}
+</head>
+<body>
+<main>
+<h1>{{ title }} · {{ experiment_id }}</h1>
+<p class="sub">Profilo <b>{{ profile_id }}</b> · obiettivo <b>{{ target }}</b> ·
+  creato il {{ created.strftime("%d/%m/%Y %H:%M") }}</p>
+
+<div class="banner"><b>{{ outcome_title }}</b> {{ outcome_text }}</div>
+
+<div class="tiles">
+{% for t in tiles %}
+  <div class="tile"><div class="v">{{ t[0] }}</div><div class="k">{{ t[1] }}</div></div>
+{% endfor %}
+</div>
+
+<h2>Criteri</h2>
+<table>
+  <tr><th class="l">Criterio</th><th class="l">Esito</th><th class="l">Dettaglio</th></tr>
+{% for c in criteria %}
+  <tr><td class="l">{{ criterion_label.get(c.code, c.code) }}</td>
+    <td class="l">{{ "superato" if c.ok else "non superato" }}</td>
+    <td class="l">{{ c.message_it }}</td></tr>
+{% endfor %}
+{% for row in human_criteria %}
+  <tr><td class="l">{{ row[0] }}</td><td class="l">da giudicare</td><td class="l">{{ row[1] }}</td></tr>
+{% endfor %}
+</table>
+
+<h2>Diagnosi</h2>
+{% if diagnostics %}
+<ul class="diag">
+{% for d in diagnostics %}
+  <li class="{{ d.severity }}"><span class="sev">{{ severity_icon[d.severity] }}
+    {{ severity_label[d.severity] }}</span> {{ d.message_it }} <code>{{ d.code }}</code></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nessun problema rilevato.</p>
+{% endif %}
+{% if notes %}
+<h3>Note</h3>
+<ul>
+{% for n in notes %}<li>{{ n }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+
+<h2>Le scale a confronto</h2>
+<p>{{ charts_text }}</p>
+<div class="charts">
+  <figure>{{ charts.comparison }}<figcaption>Toni misurati contro l'obiettivo (linea
+    tratteggiata). Più i punti stanno sulla linea, più la stampa segue l'obiettivo.</figcaption></figure>
+  <figure>{{ charts.errors }}<figcaption>Errore di ogni gradino. La fascia grigia è la soglia di
+    accettazione, quella azzurra il rumore della misura (±3σ): dentro quella azzurra una nuova
+    correzione non può migliorare niente.</figcaption></figure>
+</div>
+
+<h2>Da dove vengono i numeri</h2>
+<dl>
+{% for row in sources %}
+  <dt>{{ row[0] }}</dt><dd>{{ row[1] }}</dd>
+{% endfor %}
+</dl>
+
+<footer>Print Lab {{ tool_version }} · tutti i valori sono nello spazio di misura della scansione,
+  normalizzati tra il blu pieno (0) e la carta (1) della stessa stampa.</footer>
+</main>
+</body>
+</html>

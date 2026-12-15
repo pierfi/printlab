@@ -18,6 +18,7 @@ TEXT_2: Final = "#666666"
 GRID: Final = "#e4e4e4"
 SERIES_A: Final = "#257de0"
 SERIES_B: Final = "#f47230"
+SERIES_C: Final = "#2e9c5a"
 PLATEAU: Final = {
     PlateauZone.BLUE: "#257de0",
     PlateauZone.WHITE: "#9c9c9c",
@@ -153,3 +154,49 @@ def namespace_ids(svg: str, prefix: str) -> str:
         svg = svg.replace(f"url(#{old})", f"url(#{prefix}-{old})")
         svg = svg.replace(f'href="#{old}"', f'href="#{prefix}-{old}"')
     return svg
+
+
+Series = list[tuple[str, WedgeFit, str]]
+"""(label, fit, color) of each wedge in a comparison."""
+
+
+def draw_comparison(ax: Axes, rows: Series) -> None:
+    """Measured wedges (A and B merged) against the same target (MATH §9.1, §9.2)."""
+    q = np.linspace(0, 1, 401)
+    ax.plot(q, rows[0][1].target(q), color=TEXT_2, lw=1.2, ls="--", label="obiettivo g(p)")
+    for label, fit, color in rows:
+        ax.plot(fit.p_codes, fit.y_merged, color=color, lw=1.6, marker="o", ms=4, label=label)
+    _unit_axes(ax, "p, valore del positivo (0 = blu pieno)", "y, tono stampato (1 = carta)")
+    ax.legend(loc="upper left")
+
+
+def draw_errors(ax: Axes, rows: Series, tolerance: float, sigma: float) -> None:
+    """Errors ``y_i − g(p_i)`` with the acceptance band (± ``tolerance``) and the noise band
+    (± 3σ, MATH §8: inside it a refinement adds only noise)."""
+    ax.axhspan(-tolerance, tolerance, color=GRID, alpha=0.6, lw=0, label="soglia E_max")
+    ax.axhspan(-3 * sigma, 3 * sigma, color=SERIES_A, alpha=0.15, lw=0, label="rumore ±3σ")
+    ax.axhline(0, color=TEXT_2, lw=1)
+    lim = tolerance * 1.3
+    for label, fit, color in rows:
+        e = fit.y_merged - fit.target(fit.p_codes)
+        ax.plot(fit.p_codes, e, color=color, lw=1.6, marker="o", ms=4, label=label)
+        lim = max(lim, float(np.max(np.abs(e))) * 1.15)
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_ylim(-lim, lim)
+    ax.set_xlabel("p, valore del positivo")
+    ax.set_ylabel("errore y − g(p)")
+    ax.legend(loc="best", fontsize=8)
+
+
+def comparison_chart(rows: Series) -> str:
+    with mpl.rc_context(_RC):
+        fig = Figure(figsize=(5.2, 4.6))
+        draw_comparison(fig.add_subplot(), rows)
+        return _svg(fig)
+
+
+def error_chart(rows: Series, tolerance: float, sigma: float) -> str:
+    with mpl.rc_context(_RC):
+        fig = Figure(figsize=(5.2, 3.6))
+        draw_errors(fig.add_subplot(), rows, tolerance, sigma)
+        return _svg(fig)

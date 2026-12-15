@@ -11,10 +11,13 @@ import typer
 from printlab.config import experiments_root
 from printlab.experiment import (
     ExperimentError,
+    corrected_sheet_version,
     fit_profile,
     generate_labcard,
     generate_sheet,
+    load_manifest,
     measure_scan,
+    measured_sheet,
 )
 from printlab.model.common import Process
 from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
@@ -197,8 +200,8 @@ def sheet(
     profile: Annotated[
         str | None,
         typer.Option(
-            help="Passo 7a: id (es. cal-01-v0) o percorso del profilo. Genera il foglio v1 con "
-            "scala e foto corrette."
+            help="Passo 7a: id (es. cal-01-v0) o percorso del profilo. Genera il foglio corretto "
+            "(v1 con il profilo v0, v2 con il v1...) con scala e foto corrette."
         ),
     ] = None,
     ppi: Annotated[
@@ -220,14 +223,24 @@ def sheet(
         datetime | None,
         typer.Option("--date", formats=["%Y-%m-%d"], help="Data stampata sul foglio (AAAA-MM-GG)."),
     ] = None,
+    sheet_version: Annotated[
+        str | None,
+        typer.Option(
+            "--sheet",
+            help="Versione del foglio corretto (default: v1 con il profilo v0, v2 con il v1...).",
+        ),
+    ] = None,
     force: Annotated[bool, typer.Option(help="Rigenera un foglio già esistente.")] = False,
     root: RootOption = None,
 ) -> None:
     """Passo 2a: foglio di calibrazione v0 (TIFF invertito e specchiato, layout, scheda).
-    Con --profile, passo 7a: foglio v1 con la curva applicata a scala e foto."""
+    Con --profile, passo 7a: foglio corretto (v1, v2...) con la curva applicata a scala e foto."""
     from printlab.profiles import ProfileError, find_profile
 
     folder = _experiment(experiment_id, root)
+    if sheet_version is not None and profile is None:
+        typer.echo("--sheet vale solo con --profile: il foglio v0 non ha curva.", err=True)
+        raise typer.Exit(code=2)
     loaded = None
     if profile is not None:
         try:
@@ -238,7 +251,12 @@ def sheet(
     try:
         out = generate_sheet(
             folder,
-            version="v0" if loaded is None else "v1",
+            version=(
+                "v0"
+                if loaded is None
+                else sheet_version
+                or corrected_sheet_version(load_manifest(folder).id, loaded.profile.id)
+            ),
             photo=photo,
             profile=loaded,
             ppi=ppi,
@@ -360,12 +378,15 @@ def negative(
 def labcard(
     experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
     kind: Annotated[CardChoice, typer.Option(help="print (passo 2b) o scan (passi 5, 9a).")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio a cui si riferisce la scheda: v0, v1...")
+    ] = "v0",
     root: RootOption = None,
 ) -> None:
     """Scheda per il laboratorio, in Markdown e PDF."""
     folder = _experiment(experiment_id, root)
     try:
-        paths = generate_labcard(folder, kind.value)
+        paths = generate_labcard(folder, kind.value, sheet_version)
     except ExperimentError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
@@ -389,6 +410,26 @@ def _numbers(text: str, count: int, what: str) -> list[float]:
         typer.echo(f"{what}: servono {count} numeri, ricevuto '{text}'.", err=True)
         raise typer.Exit(code=2)
     return values
+
+
+def parse_times(text: str) -> list[float]:
+    """``--times``: with ';' the comma is the Italian decimal separator ('0,5;1;1,5'), otherwise
+    it separates the values ('2,4,6' or '0.5,1,1.5'). Raises ValueError on anything else."""
+    if ";" in text:
+        parts = [v.strip().replace(",", ".") for v in text.split(";")]
+    else:
+        parts = re.split(r"[,\s]+", text.strip())
+    return [float(v) for v in parts if v]
+
+
+CameraScanOption = Annotated[
+    bool,
+    typer.Option(
+        "--camera-scan",
+        help="Il laboratorio digitalizza le stampe con una fotocamera da riproduzione: accetta "
+        "un TIFF con EXIF di fotocamera (mai un JPEG).",
+    ),
+]
 
 
 @app.command()
@@ -425,11 +466,20 @@ def measure(
     flipped: Annotated[
         bool, typer.Option(help="Con --corners: la stampa è specchiata (R letta al contrario).")
     ] = False,
+    sheet_version: Annotated[
+        str | None,
+        typer.Option(
+            "--sheet",
+            help="Foglio stampato nella scansione: v0 (passo 5) o v1, v2... (passo 9a). "
+            "Obbligatorio quando esistono fogli corretti.",
+        ),
+    ] = None,
     force: Annotated[bool, typer.Option(help="Rifà una misura già esistente.")] = False,
+    camera_scan: CameraScanOption = False,
     root: RootOption = None,
 ) -> None:
-    """Passo 6: rileva il foglio nella scansione, misura le zone, scrive measurements.json e
-    l'overlay di controllo."""
+    """Passo 6 (o 9b con --sheet v1): rileva il foglio nella scansione, misura le zone, scrive
+    measurements.json e l'overlay di controllo."""
     import numpy as np
 
     from printlab.measure.sample import RectMM
@@ -452,6 +502,7 @@ def measure(
         out = measure_scan(
             folder,
             scan,
+            version=measured_sheet(folder, sheet_version),
             dpi=dpi,
             space=None if space is None else space.value,
             allow_provisional=provisional_space,
@@ -459,6 +510,7 @@ def measure(
             flipped=flipped,
             paper=paper_rect,
             force=force,
+            camera_scan=camera_scan,
         )
     except ExperimentError as exc:
         typer.echo(str(exc), err=True)
@@ -535,6 +587,202 @@ def fit(
         typer.echo(f"{label} [{d.code}]: {d.message_it}")
 
 
+def _echo_diagnostics(diagnostics: list) -> None:  # type: ignore[type-arg]
+    for d in diagnostics:
+        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
+        typer.echo(f"{label} [{d.code}]: {d.message_it}")
+
+
+OUTCOME_IT = {
+    "accepted": "VERIFICA SUPERATA",
+    "refine": "DA RAFFINARE",
+    "recheck-exposure": "RICONTROLLA L'ESPOSIZIONE",
+    "keep": "LA CURVA REGGE",
+    "new-calibration": "SERVE UNA CALIBRAZIONE NUOVA",
+}
+NEXT_STEP_IT = {
+    "accepted": "Guarda la foto di prova corretta; se ti convince: printlab promote {profile} "
+    "--photo-ok",
+    "refine": "printlab refine {exp} --sheet {sheet}, poi printlab sheet {exp} --profile "
+    "<nuovo profilo>",
+    "recheck-exposure": "Rifai il tempo base (passo 3) e controlla lampada, distanza, carta, "
+    "chimica; la curva non va toccata.",
+}
+
+
+@app.command()
+def verify(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio corretto da verificare (v1, v2...).")
+    ] = "v1",
+    rescan_v0: Annotated[
+        Path | None,
+        typer.Option(
+            help="Riscansione della stampa v0 fatta insieme a quella corretta (visita 4): "
+            "confronto alla pari."
+        ),
+    ] = None,
+    dpi: Annotated[
+        float | None, typer.Option(help="Risoluzione della riscansione, se non la dichiara.")
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà una verifica già esistente.")] = False,
+    camera_scan: CameraScanOption = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 9b: confronta la stampa corretta con la prima e decide: accettare, raffinare o
+    ricontrollare l'esposizione."""
+    from printlab.verification import verify_experiment
+
+    folder = _experiment(experiment_id, root)
+    try:
+        out = verify_experiment(
+            folder,
+            version=sheet_version,
+            rescan_v0=rescan_v0,
+            dpi=dpi,
+            force=force,
+            camera_scan=camera_scan,
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    r = out.result
+    typer.echo(f"Esito: {OUTCOME_IT[r.outcome]} ({r.outcome})")
+    for c in r.criteria:
+        typer.echo(f"  [{'ok' if c.ok else 'no'}] {c.message_it}")
+    _echo_diagnostics(r.diagnostics)
+    typer.echo(f"Report: {out.report_path}")
+    typer.echo(
+        "Prossimo passo: "
+        + NEXT_STEP_IT[r.outcome].format(
+            profile=r.profile_id, exp=experiment_id, sheet=sheet_version
+        )
+    )
+
+
+@app.command()
+def refine(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio corretto misurato (v1, v2...).")
+    ] = "v1",
+    force: Annotated[
+        bool,
+        typer.Option(help="Raffina anche se l'errore è già nel rumore, o rifà il profilo."),
+    ] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 9b: correzione composta (MATH §8) dalla misura di un foglio corretto."""
+    from printlab.verification import refine_profile
+
+    folder = _experiment(experiment_id, root)
+    try:
+        out = refine_profile(folder, version=sheet_version, force=force)
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    f = out.fit
+    typer.echo(f"Profilo raffinato (bozza): {out.profile_path}")
+    typer.echo(
+        f"  {out.profile.id} = {out.parent.profile.id} composto con la nuova correzione; errore "
+        f"della stampa corretta {f.measured.mae:.3f} (medio), {f.measured.emax:.3f} (massimo)"
+    )
+    typer.echo(f"Report: {out.report_path}")
+    typer.echo(f"Prossimo passo: printlab sheet {experiment_id} --profile {out.profile.id}")
+
+
+class StatusChoice(StrEnum):
+    candidate = "candidate"
+    accepted = "accepted"
+    retired = "retired"
+
+
+@app.command()
+def promote(
+    profile: Annotated[str, typer.Argument(help="Id (es. cal-01-v0) o percorso del profilo.")],
+    to: Annotated[StatusChoice, typer.Option(help="Stato da raggiungere.")] = StatusChoice.accepted,
+    photo_ok: Annotated[
+        bool,
+        typer.Option(
+            help="Hai guardato la foto di prova corretta: luci e ombre hanno dettaglio dove la "
+            "foto non corretta lo perdeva."
+        ),
+    ] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 9b: cambia lo stato del profilo. 'accepted' vuole una verifica superata, il tuo
+    giudizio sulla foto (--photo-ok) e il diario completo."""
+    from printlab.model.profile import ProfileStatus
+    from printlab.verification import promote_profile
+
+    try:
+        out = promote_profile(
+            profile,
+            experiments=experiments_root(root),
+            status=ProfileStatus(to.value),
+            photo_ok=photo_ok,
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"{profile}: {out.previous.value} → {out.status.value} ({out.profile_path})")
+    if out.evidence is not None:
+        typer.echo(f"  verifica: {out.evidence}")
+
+
+@app.command("check-paper")
+def check_paper_cmd(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    scan: Annotated[
+        Path, typer.Argument(help="Scansione della pellicola corretta stampata sulla carta nuova.")
+    ],
+    paper: Annotated[str, typer.Option(help="Nome della carta nuova, es. 'Fabriano Artistico'.")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio corretto stampato sulla carta nuova.")
+    ] = "v1",
+    exposure_s: Annotated[
+        float | None,
+        typer.Option(
+            "--exposure-s", min=0.1, help="Tempo base trovato con la carta nuova, in secondi."
+        ),
+    ] = None,
+    dpi: Annotated[
+        float | None, typer.Option(help="Risoluzione della scansione, se non la dichiara.")
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà una prova già esistente.")] = False,
+    camera_scan: CameraScanOption = False,
+    root: RootOption = None,
+) -> None:
+    """E se cambio carta? La curva regge se la scala corretta, stampata sulla carta nuova, sale
+    ancora regolare; altrimenti serve una calibrazione nuova."""
+    from printlab.verification import check_paper_experiment
+
+    folder = _experiment(experiment_id, root)
+    try:
+        out = check_paper_experiment(
+            folder,
+            scan,
+            paper=paper,
+            sheet=sheet_version,
+            exposure_s=exposure_s,
+            dpi=dpi,
+            force=force,
+            camera_scan=camera_scan,
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    r = out.result
+    typer.echo(f"Esito: {OUTCOME_IT[r.outcome]} ({r.outcome})")
+    for c in r.criteria:
+        typer.echo(f"  [{'ok' if c.ok else 'no'}] {c.message_it}")
+    _echo_diagnostics(r.diagnostics)
+    if out.derived is not None:
+        typer.echo(f"Profilo per la carta nuova (bozza): {out.derived}")
+    typer.echo(f"Report: {out.report_path}")
+
+
 @app.command("sample-photo")
 def sample_photo_cmd(
     out: Annotated[Path, typer.Argument(help="File TIFF da scrivere (RGB, 16 bit).")],
@@ -559,3 +807,157 @@ def sample_photo_cmd(
         raise typer.Exit(code=2) from exc
     write_tiff(out, to_uint16(img), ppi, software=f"Print Lab {__version__}")
     typer.echo(f"Scritto {out}: {width} × {height} px, RGB 16 bit, {ppi} ppi")
+
+
+class UnitChoice(StrEnum):
+    min = "min"
+    s = "s"
+
+
+class PaperChoice(StrEnum):
+    first = "first"
+    last = "last"
+
+
+class DirectionChoice(StrEnum):
+    horizontal = "horizontal"
+    vertical = "vertical"
+
+
+class EdgeChoice(StrEnum):
+    start = "start"
+    end = "end"
+
+
+@app.command()
+def basetime(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    photo: Annotated[
+        Path,
+        typer.Argument(help="Foto (JPEG, PNG o TIFF) delle strisce asciutte: non si modifica."),
+    ],
+    times: Annotated[
+        str,
+        typer.Option(
+            help="Tempi delle strisce esposte nell'ordine delle bande, senza la carta, es. "
+            "'2,4,6,8,10,12'. Con i decimali separa con ';': '0,5;1;1,5' (o '0.5,1,1.5')."
+        ),
+    ],
+    paper: Annotated[
+        PaperChoice, typer.Option(help="La striscia di carta non esposta è la prima o l'ultima.")
+    ],
+    direction: Annotated[
+        DirectionChoice,
+        typer.Option(
+            help="horizontal: strisce affiancate da sinistra a destra; vertical: dall'alto in "
+            "basso."
+        ),
+    ],
+    unit: Annotated[UnitChoice, typer.Option(help="Unità dei tempi.")] = UnitChoice.min,
+    crop: Annotated[
+        str | None,
+        typer.Option(
+            help="Zona delle strisce 'x,y,l,a' in pixel della foto (default: la foto intera, "
+            "già ritagliata)."
+        ),
+    ] = None,
+    paper_edge: Annotated[
+        EdgeChoice | None,
+        typer.Option(
+            help="Margine coperto per tutto il tempo in testa (start) o in fondo (end) a tutte "
+            "le strisce: dà un bianco carta locale per ogni striscia."
+        ),
+    ] = None,
+    hours_since_wash: Annotated[
+        float | None, typer.Option(help="Ore passate dal lavaggio alla foto.")
+    ] = None,
+    peroxide: Annotated[
+        bool | None,
+        typer.Option(
+            "--peroxide/--no-peroxide", help="Le strisce sono passate nel bagno di perossido."
+        ),
+    ] = None,
+    save: Annotated[
+        bool, typer.Option(help="Scrive il tempo base nel manifest e chiude il passo 3.")
+    ] = False,
+    max_pixels: MaxPixelsOption = None,
+    force: Annotated[bool, typer.Option(help="Rifà una lettura già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 3 (opzionale): legge la foto del test a strisce e propone il tempo base. Misura
+    relativa: il giudizio visivo sulle strisce asciutte dopo 24 h prevale."""
+    from printlab.basetime import run_basetime
+    from printlab.calibrate.basetime import SHOOTING_IT, format_time
+
+    folder = _experiment(experiment_id, root)
+    try:
+        values = parse_times(times)
+    except ValueError:
+        values = []
+    if len(values) < 2:
+        typer.echo(f"--times: servono almeno due tempi, ricevuto '{times}'.", err=True)
+        raise typer.Exit(code=2)
+    factor = 60.0 if unit == UnitChoice.min else 1.0
+    box = None
+    if crop is not None:
+        x, y, w, h = _numbers(crop, 4, "--crop")
+        if any(v != int(v) for v in (x, y, w, h)):
+            typer.echo("--crop: servono pixel interi.", err=True)
+            raise typer.Exit(code=2)
+        box = (int(x), int(y), int(w), int(h))
+    if hours_since_wash is not None and hours_since_wash < 0:
+        typer.echo("--hours-since-wash: le ore non possono essere negative.", err=True)
+        raise typer.Exit(code=2)
+    try:
+        out = run_basetime(
+            folder,
+            photo,
+            times_s=[v * factor for v in values],
+            paper=paper.value,
+            direction=direction.value,
+            crop=box,
+            paper_edge=None if paper_edge is None else paper_edge.value,
+            hours_since_wash=hours_since_wash,
+            peroxide=peroxide,
+            save=save,
+            force=force,
+            max_pixels=_max_pixels(max_pixels),
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    rec = out.record
+    c = rec.criterion
+    typer.echo(f"Foto: {out.photo} ({rec.source.format}, {rec.source.bits} bit)")
+    typer.echo(
+        f"Tempo base proposto: {format_time(c.t_base_s)} (primo tempo entro δ = {c.delta:.3f} "
+        f"dal blu massimo, ≈ {c.delta_density_approx:.2f} D; misura relativa)."
+    )
+    strips = sorted((b for b in rec.bands if b.time_s is not None), key=lambda b: b.time_s or 0)
+    typer.echo("  " + "  ".join(f"{format_time(b.time_s or 0)}: d={b.d:.3f}" for b in strips))
+    for d in rec.diagnostics:
+        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
+        typer.echo(f"{label} [{d.code}]: {d.message_it}")
+    if any(d.code.startswith("PHOTO_") and d.severity != "info" for d in rec.diagnostics):
+        typer.echo(f"Come rifare la foto: {SHOOTING_IT}")
+    typer.echo(f"Anteprima da controllare: {out.preview}")
+    typer.echo(f"Report: {out.report}")
+    if out.kept_s is not None:
+        typer.echo(
+            f"Il manifest tiene il tempo base {format_time(out.kept_s)}, che non viene da questa "
+            "lettura.",
+            err=True,
+        )
+    if out.saved:
+        typer.echo(
+            f"Salvato nel manifest: tempo base {format_time(c.t_base_s)}, passo 3 fatto. "
+            "Ricorda: il giudizio visivo sulle strisce asciutte, dopo 24 h, prevale."
+        )
+    elif save:
+        typer.echo(
+            "Tempo base NON salvato: la foto ha errori. Rifai la foto e rilancia con --force.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    else:
+        typer.echo("Per scriverlo nel manifest: rilancia con --save --force.")

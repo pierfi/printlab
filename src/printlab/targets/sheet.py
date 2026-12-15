@@ -6,6 +6,7 @@ Geometry is computed from the page size; everything is in millimetres in the pos
 """
 
 import math
+import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Final, Literal
@@ -22,10 +23,10 @@ from printlab.negative.pipeline import render_file
 from printlab.targets.canvas import Canvas
 from printlab.targets.markers import (
     DICTIONARY_NAME,
-    MARKER_IDS,
     MARKER_SIDE_MM,
     QUIET_ZONE_MM,
     corner_centers_mm,
+    marker_ids,
     marker_image,
 )
 
@@ -59,6 +60,14 @@ class SheetSpec:
     bits: Literal[8, 16] = 16
     mode: Literal["gray", "rgb"] = "gray"
     profile_id: str | None = None
+
+    @property
+    def version_index(self) -> int:
+        """``"v2"`` -> 2: the sheet version picks the marker ids (ADR-002)."""
+        m = re.fullmatch(r"v([0-9])", self.version)
+        if m is None:
+            raise ValueError(f"sheet version must be v0..v9, got {self.version!r}")
+        return int(m.group(1))
 
     @property
     def sheet_id(self) -> str:
@@ -211,10 +220,10 @@ def design_layout(
     if photo_shape is not None:
         patches.append(Patch(id="PHOTO", kind="photo", rect=_photo_rect(g, photo_shape)))
 
+    ids = marker_ids(spec.version_index)
     markers = [
         Marker(id=mid, cx_mm=cx, cy_mm=cy, side_mm=MARKER_SIDE_MM)
-        for mid, (cx, cy) in corner_centers_mm(g.width, g.height).items()
-        if mid in MARKER_IDS
+        for mid, (cx, cy) in corner_centers_mm(g.width, g.height, ids).items()
     ]
     layout = SheetLayout(
         sheet_id=spec.sheet_id,

@@ -13,14 +13,22 @@ import cv2
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from printlab.core.tonal import Lut
 from printlab.measure.detect import locate_sheet
 from printlab.measure.run import measure_sheet, to_measurements
 from printlab.model.layout import SheetLayout
 from printlab.model.measurement import ScanInfo, SheetMeasurements
-from printlab.sim.chain import mid_plateau, s_curve_with_blue_plateau, smooth_s_curve, white_plateau
+from printlab.sim.chain import (
+    mid_plateau,
+    s_curve_with_blue_plateau,
+    shape_drift,
+    smooth_s_curve,
+    soft_paper,
+    white_plateau,
+)
 from printlab.sim.printing import ExposureMap, contact_print
-from printlab.sim.scanner import ScanParams, scan_print
-from printlab.targets.sheet import Sheet
+from printlab.sim.scanner import Inks, ScanParams, scan_print
+from printlab.targets.sheet import Sheet, SheetSpec, build_sheet
 
 FloatArray = NDArray[np.float64]
 Response = Callable[[ArrayLike], FloatArray]
@@ -40,6 +48,10 @@ class Scenario:
     autocorrect: bool = False
     scratch: str | None = None
     """Patch id to scratch on the scan."""
+    dose: float = 1.0
+    """Global UV dose relative to the base time (lamp drift, distance, ageing): 0.85 = 15 % less."""
+    inks: Inks = field(default_factory=Inks)
+    """Paper white and full blue of the paper (another paper has another Dmax)."""
     description_it: str = ""
 
 
@@ -72,6 +84,23 @@ def _shadow_on(patch_id: str, factor: float) -> Callable[[SheetLayout], Exposure
     return make
 
 
+PAPER_B: Final = Inks(paper=(0.88, 0.87, 0.84), dmax=(0.17, 0.29, 0.47))
+"""A paper with a lighter full blue than the default (e.g. rougher, or with alkaline buffer)."""
+
+
+def _with_dose(
+    exposure: Callable[[SheetLayout], ExposureMap] | None, dose: float, layout: SheetLayout
+) -> ExposureMap | None:
+    if dose == 1.0:
+        return None if exposure is None else exposure(layout)
+    base = None if exposure is None else exposure(layout)
+
+    def e(x: FloatArray, y: FloatArray) -> FloatArray:
+        return dose * (np.ones_like(x) if base is None else base(x, y))
+
+    return e
+
+
 SCENARIOS: Final[dict[str, Scenario]] = {
     s.name: s
     for s in (
@@ -98,6 +127,27 @@ SCENARIOS: Final[dict[str, Scenario]] = {
         Scenario("autocorrected-scan", autocorrect=True, description_it="scanner con livelli auto"),
         Scenario("paper-uncovered", card_on_paper=False, description_it="cartoncino dimenticato"),
         Scenario("scratched", scratch="A10", description_it="graffio su un gradino"),
+        Scenario(
+            "lamp-drift",
+            dose=0.85,
+            description_it="lampada più debole o più lontana: il 15 % di UV in meno",
+        ),
+        Scenario(
+            "shape-drift",
+            response=shape_drift,
+            description_it="stesura o asciugatura diverse: stessi estremi, mezzitoni più scuri",
+        ),
+        Scenario(
+            "paper-b",
+            inks=PAPER_B,
+            description_it="altra carta: blu massimo più chiaro, stessa forma della risposta",
+        ),
+        Scenario(
+            "paper-b-soft",
+            inks=PAPER_B,
+            response=soft_paper,
+            description_it="altra carta: blu massimo più chiaro e risposta più morbida",
+        ),
     )
 }
 
@@ -136,10 +186,10 @@ def simulate_print_and_scan(
         scenario.response,
         film_flipped=scenario.film_flipped,
         block=scenario.block,
-        exposure=None if scenario.exposure is None else scenario.exposure(sheet.layout),
+        exposure=_with_dose(scenario.exposure, scenario.dose, sheet.layout),
         cards=cards,
     )
-    img = scan_print(tone, ppi, rng, scenario.scan)
+    img = scan_print(tone, ppi, rng, scenario.scan, scenario.inks)
     if scenario.autocorrect:
         img = _autolevels(img)
     if scenario.scratch is not None:
@@ -178,3 +228,8 @@ def simulate(scenario: Scenario | str, sheet: Sheet, rng: np.random.Generator) -
 def with_scan(scenario: Scenario, **changes: object) -> Scenario:
     """The same scenario with other scan parameters (e.g. another noise level)."""
     return replace(scenario, scan=replace(scenario.scan, **changes))  # type: ignore[arg-type]
+
+
+def corrected_sheet(spec: SheetSpec, lut: Lut, *, version: str = "v1") -> Sheet:
+    """The sheet of step 7a: same design as ``spec`` with the correction on the tonal areas."""
+    return build_sheet(replace(spec, version=version, profile_id=f"sim-{version}"), lut=lut)

@@ -2,7 +2,7 @@
 
 Strumento locale per calibrare negativi digitali per stampe a contatto (cianotipia, poi platino-palladio) e preparare negativi pronti da far stampare a un laboratorio fine art.
 
-> Stato: in sviluppo. Fatto: foglio di calibrazione e schede per il laboratorio (M2), misura dalla scansione (M3), curva di correzione, diagnosi e report (M4). Prossimo: i negativi corretti delle foto (M5). Il README completo arriva con la v1.0 (M9).
+> Stato: in sviluppo. Fatto: foglio di calibrazione e schede per il laboratorio (M2), misura dalla scansione (M3), curva di correzione, diagnosi e report (M4), negativi corretti delle foto (M5), tempo base, verifica, raffinamento e cambio carta (M6). Prossimo: esportazioni e anteprima di stampa (M7). Il README completo arriva con la v1.0 (M9).
 
 ## A cosa serve
 

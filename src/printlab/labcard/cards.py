@@ -111,7 +111,8 @@ def scan_card(manifest: ExperimentManifest, layout: SheetLayout) -> Card:
             f"Print Lab {layout.tool_version}",
             "Oggetto: la stampa in cianotipia del foglio di calibrazione, asciutta da almeno "
             f"{_or_todo(manifest.chain.dry_hours)} ore. Nella verifica (passo 9a) scansionare "
-            "insieme la stampa v0 e la stampa v1, con le stesse impostazioni.",
+            "nella stessa sessione anche la stampa v0: una scansione per stampa, con le "
+            "stesse impostazioni.",
         ],
         sections=[
             Section(

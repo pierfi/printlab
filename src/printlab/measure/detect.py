@@ -5,6 +5,7 @@ given by the user. The homography always maps layout mm to pixels of the scan *a
 for a flipped film (the mirror is then part of the homography).
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
@@ -13,7 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from printlab.model.layout import SheetLayout
-from printlab.targets.markers import MARKER_IDS, dictionary
+from printlab.targets.markers import MARKER_IDS, SHEET_MARKER_IDS, dictionary, version_of_marker
 
 DENOISE_MM = 0.085
 """Gaussian pre-filter (≈ 2 px at 600 dpi): makes detection robust to scan noise (R-03)."""
@@ -49,16 +50,18 @@ def _detector() -> cv2.aruco.ArucoDetector:
     return cv2.aruco.ArucoDetector(dictionary(), params)
 
 
-def detect_markers(gray: NDArray[np.generic], dpi: float) -> dict[int, NDArray[np.float64]]:
-    """Corners (4 × (x, y), pixels) of the sheet markers found, in ArUco order: top-left,
-    top-right, bottom-right, bottom-left of the marker as designed."""
+def detect_markers(
+    gray: NDArray[np.generic], dpi: float, ids: Collection[int] = MARKER_IDS
+) -> dict[int, NDArray[np.float64]]:
+    """Corners (4 × (x, y), pixels) of the markers with the given ``ids`` found, in ArUco
+    order: top-left, top-right, bottom-right, bottom-left of the marker as designed."""
     corners, ids_raw, _ = _detector().detectMarkers(preprocess(gray, dpi))
     found: dict[int, NDArray[np.float64]] = {}
-    ids = cast(Any, ids_raw)  # None when nothing is found, despite the stubs
-    if ids is None:
+    raw = cast(Any, ids_raw)  # None when nothing is found, despite the stubs
+    if raw is None:
         return found
-    for c, i in zip(corners, np.asarray(ids).ravel().tolist(), strict=True):
-        if i in MARKER_IDS and i not in found:
+    for c, i in zip(corners, np.asarray(raw).ravel().tolist(), strict=True):
+        if i in ids and i not in found:
             found[int(i)] = np.asarray(c, dtype=np.float64).reshape(4, 2)
     return found
 
@@ -103,11 +106,12 @@ def locate_sheet(gray: NDArray[np.generic], dpi: float, layout: SheetLayout) -> 
     """Find the four markers (directly, else on the mirrored image) and fit the homography
     on their 16 corners (MATH §3.1)."""
     expected = layout.marker_centers_mm()
-    found = detect_markers(gray, dpi)
+    found = detect_markers(gray, dpi, expected)
     flipped = False
     if set(found) != set(expected):
         width = gray.shape[1]
-        found_m = detect_markers(np.ascontiguousarray(gray[:, ::-1]), dpi)
+        mirrored = np.ascontiguousarray(gray[:, ::-1])
+        found_m = detect_markers(mirrored, dpi, expected)
         if set(found_m) == set(expected):
             flipped = True
             # back to the coordinates of the image as stored
@@ -115,7 +119,17 @@ def locate_sheet(gray: NDArray[np.generic], dpi: float, layout: SheetLayout) -> 
         else:
             best = found if len(found) >= len(found_m) else found_m
             missing = sorted(set(expected) - set(best))
-            raise LookupError(f"marker non trovati: {missing}")
+            others = set(detect_markers(gray, dpi, SHEET_MARKER_IDS)) | set(
+                detect_markers(mirrored, dpi, SHEET_MARKER_IDS)
+            )
+            versions = sorted({version_of_marker(i) for i in others - set(expected)})
+            hint = (
+                f" Nella scansione ci sono i marker del foglio "
+                f"{', '.join(f'v{v}' for v in versions)}: controlla quale foglio stai misurando."
+                if versions
+                else ""
+            )
+            raise LookupError(f"marker non trovati: {missing}.{hint}")
     ids = sorted(expected)
     side = {m.id: m.side_mm for m in layout.markers}
     src = np.concatenate([np.asarray(expected[i]) + _corner_offsets() * side[i] for i in ids])
@@ -147,8 +161,9 @@ def locate_from_corners(
     if pts.shape != (4, 2):
         raise ValueError("servono esattamente 4 punti (x, y)")
     expected = layout.marker_centers_mm()
+    ids = sorted(expected)  # each sheet's own ids, ascending in corner order (ADR-002)
     order = [1, 0, 3, 2] if flipped else [0, 1, 2, 3]
-    src = np.array([expected[i] for i in order], dtype=np.float64)
+    src = np.array([expected[ids[i]] for i in order], dtype=np.float64)
     h = cv2.getPerspectiveTransform(src.astype(np.float32), pts.astype(np.float32))
     hom = np.asarray(h, dtype=np.float64)
     if not np.all(np.isfinite(hom)) or abs(np.linalg.det(hom)) < 1e-12:

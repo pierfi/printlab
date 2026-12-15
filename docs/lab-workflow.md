@@ -4,18 +4,48 @@
 
 | Passo | Chi | Cosa | Comando | Milestone |
 |---|---|---|---|---|
-| 1 | Piero | Fissa la catena: carta, chimica, stesura, lampada 365 nm e distanza, lavaggio, asciugatura | `printlab init CAL-01 --process cyanotype` | M1 |
+| 1 | Utente | Fissa la catena: carta, chimica, stesura, lampada 365 nm e distanza, lavaggio, asciugatura | `printlab init CAL-01 --process cyanotype` | M1 |
 | 2a | Tool | Genera il foglio di calibrazione A4: marker, scala 21 gradini, pellicola vuota, foto di prova non corretta, etichetta, R di controllo | `printlab sheet CAL-01` | M2 |
 | 2b | Laboratorio | Stampa su pellicola: 100 %, senza gestione colore, **senza specchiare** | `printlab labcard CAL-01 --kind print` | M2 |
-| 3 | Piero | Trova il tempo base con il test a strisce (giudizio visivo dopo 24 h) | `printlab basetime …` (opzionale) | M6 |
-| 4 | Piero | Espone la scala al tempo base, con il riquadro `REF_PAPER` coperto da un cartoncino | — | — |
+| 3 | Utente | Trova il tempo base con il test a strisce (giudizio visivo dopo 24 h) | `printlab basetime …` (opzionale) | M6 |
+| 4 | Utente | Espone la scala al tempo base, con il riquadro `REF_PAPER` coperto da un cartoncino | — | — |
 | 5 | Laboratorio | Scansione di misura: RGB 16 bit, 600 dpi, nessuna correzione automatica, margini inclusi | `printlab labcard CAL-01 --kind scan` | M2 |
 | 6 | Tool | Misura i gradini, calcola la curva, diagnostica | `printlab measure` + `printlab fit` | M3, M4 |
 | 7a | Tool | Genera scala corretta e foto di prova corretta | `printlab sheet CAL-01 --profile cal-01-v0` | M5 |
 | 7b | Laboratorio | Stampa con le stesse impostazioni | `labcard --kind print` | M2 |
-| 8 | Piero | Espone la verifica | — | — |
-| 9a | Laboratorio | Scansione di verifica (insieme alla stampa v0) | `labcard --kind scan` | M2 |
-| 9b | Tool | Confronta, accetta o raffina, salva il profilo `cyanotype-v1` | `printlab verify` / `refine` / `promote` | M6 |
+| 8 | Utente | Espone la verifica | — | — |
+| 9a | Laboratorio | Scansione di verifica, e nella stessa sessione di nuovo la stampa v0 | `labcard --kind scan --sheet v1`, poi `printlab measure CAL-01 scan.tif --sheet v1` | M2, M6 |
+| 9b | Tool + utente | Confronta, accetta o raffina; l'utente giudica la foto corretta | `printlab verify` / `refine` / `promote` | M6 |
+
+## Passo 3 in pratica: il tempo base
+
+Il tempo base si sceglie **guardando** le strisce asciutte. Il comando è un aiuto opzionale: legge una foto del telefono (o una scansione) della prova e propone il primo tempo che arriva entro δ dal blu massimo. Teoria: [capitolo 11](teoria/11-tempo-base.md).
+
+```bash
+uv run printlab basetime CAL-01 strisce.jpg --times 2,4,6,8,10,12 --paper first --direction horizontal \
+    --paper-edge start --hours-since-wash 48 --no-peroxide
+```
+
+- `--times`: i tempi delle strisce esposte **nell'ordine in cui compaiono nella foto**, senza la carta; in minuti (`--unit s` per i secondi). Con i decimali si separa con il punto e virgola: `--times "0,5;1;1,5"` (oppure `0.5,1,1.5`). `--paper first|last`: la striscia mai esposta è la prima o l'ultima. `--direction horizontal`: strisce affiancate da sinistra a destra; `vertical`: dall'alto in basso.
+- `--crop x,y,l,a`: la zona delle strisce in pixel della foto, se la foto non è già ritagliata. Dentro il ritaglio ci sono solo le strisce, carta compresa.
+- `--paper-edge start|end`: una fascia in testa (o in fondo) a tutte le strisce, coperta per tutto il tempo. Dà un bianco carta per ogni striscia: compensa la luce non uniforme e permette al tool di accorgersene. Consigliata.
+- `--hours-since-wash` e `--peroxide/--no-peroxide`: senza perossido e prima di 24 h il blu non è ancora tornato, e il tool lo segnala.
+- La foto viene **copiata** in `03_basetime/` e non viene mai modificata. In quella cartella escono `basetime.json`, `basetime_preview.png` e `basetime_report.html`.
+- **L'anteprima va guardata**: ogni riquadro deve stare dentro la sua striscia. Se no, ritagliare meglio o controllare numero dei tempi e direzione.
+
+![Anteprima di una prova simulata](img/basetime-photo.png)
+
+**Come fare la foto.** Strisce asciutte, dopo 24 h (o dopo il bagno di perossido). Luce diffusa e uniforme: ombra o cielo coperto, niente sole diretto, niente flash. Telefono parallelo al foglio, senza ombre del telefono. Le strisce riempiono l'inquadratura ma restano lontane dai bordi. Tenere premuto sulla striscia carta per bloccare esposizione e messa a fuoco (Blocco AE/AF). HDR spento, se il telefono lo permette. Inclinare appena la luce per evitare riflessi sulla carta ruvida. JPEG ("Più compatibile") o RAW sviluppato in TIFF 16 bit con impostazioni neutre; HEIF e DNG non si leggono.
+
+**Come leggere il risultato.**
+
+![La curva d(t) del report](img/basetime-curve.svg)
+
+- Il report mostra il blu relativo `d` di ogni striscia, la fascia entro δ dal massimo e il tempo proposto. La curva tratteggiata è solo un aiuto per l'occhio.
+- `δ` ≈ 0,02 nel rosso vale circa 0,05-0,07 D: due strisce più vicine di così non si distinguono a occhio.
+- Gli avvisi dicono che cosa fare: "massimo non raggiunto" (allungare i tempi), "già la prima striscia è al massimo" (accorciarli), "curva non monotona" (ossidazione incompleta, riflessi o tone mapping: guardare le strisce dopo 24 h), luce non uniforme, foto bruciata, HDR. Con avvisi sulla foto il terminale ripete le istruzioni di scatto.
+- `--save` scrive il tempo nel manifest (`basetime_s`) e segna fatto il passo 3; con un errore nella foto non salva. Il giudizio visivo dopo 24 h prevale sempre: se non coincide, si scrive a mano il tempo scelto nel manifest.
+- È una misura **relativa**: i numeri valgono solo dentro quella foto. Un profilo non si calcola mai da una foto: `measure` la rifiuta (`INPUT_IS_PHOTO`).
 
 ## Passo 6 in pratica: la misura
 
@@ -27,6 +57,7 @@ uv run printlab measure CAL-01 /percorso/scansione.tif
 - Il bianco della carta si misura nel riquadro `REF_PAPER`, che durante l'esposizione (passo 4) va coperto con un cartoncino appoggiato sul vetro. Se il cartoncino manca, il riquadro esce blu e la misura lo segnala. Se invece la carta è più grande della pellicola e si è coperto un margine fuori dalla pellicola, lo si può indicare con `--paper x,y,l,h`: un rettangolo in mm nel riferimento del foglio, con l'origine nell'angolo in alto a sinistra della stampa, x verso destra e y verso il basso, valori negativi fuori dalla pellicola.
 - In `06_profile_v0/` escono `measurements.json`, con le letture grezze di ogni zona e le scale A e B separate, e `overlay.png`. **L'overlay va guardato**: il contorno magenta deve coincidere con i bordi della stampa, i rettangoli verdi stare dentro i gradini, quello azzurro sul bianco carta (`REF_PAPER`). Quelli arancioni sono zone con polvere o graffi, quelli rossi zone saturate.
 - Se i marker non si leggono: `--corners "x1,y1;x2,y2;x3,y3;x4,y4"`, cioè i centri dei 4 quadrati neri in pixel della scansione, in alto a sinistra, alto a destra, basso a destra, basso a sinistra, con l'etichetta in alto. Se la stampa è specchiata (la R si legge al contrario), aggiungere `--flipped`.
+- Se il laboratorio digitalizza le stampe con una fotocamera da riproduzione invece che con uno scanner, il TIFF porta l'EXIF della fotocamera e `measure` lo rifiuta come foto (`INPUT_IS_PHOTO`). Con `--camera-scan` lo accetta e lo annota negli avvisi della misura (vale anche per `verify --rescan-v0` e `check-paper`). Un JPEG resta sempre rifiutato.
 
 ## Passo 6 in pratica: la curva
 
@@ -63,10 +94,43 @@ uv run printlab negative foto.tif --profile cal-01-v1 --size-cm 13 18
 - Esce `<foto>_<profilo>_<L>x<A>mm_<ppi>ppi_MIRRORED.tif`, già invertito e specchiato, con margini, striscia di controllo di 11 gradini ed etichetta, più un `.negative.json` con hash, profilo e geometria. Cartella: `~/printlab-data/negatives/` (o `--out`, o `$PRINTLAB_NEGATIVES`).
 - Senza profilo serve `--no-curve`, e il negativo è etichettato "nessuna curva". Un profilo in bozza viene segnalato: non è ancora verificato da una stampa.
 
+## Passo 9 in pratica: verifica e profilo
+
+```bash
+uv run printlab measure CAL-01 /percorso/scansione_v1.tif --sheet v1
+uv run printlab verify CAL-01 --rescan-v0 /percorso/scansione_v0_di_nuovo.tif
+```
+
+- `measure --sheet v1` copia la scansione in `09_scan_v1/` e scrive le misure in `09_measure_v1/`. Ogni foglio ha i suoi marker: se si misura la scansione sbagliata, il tool lo dice ("nella scansione ci sono i marker del foglio v0") e non copia niente. Senza `--space` usa lo stesso spazio di misura della stampa v0: `verify` e `refine` rifiutano misure in uno spazio diverso da quello del profilo.
+- `verify` confronta la stampa corretta con la prima e scrive in `09_verify_v1/` `verify.json` e `verify.html`. Con `--rescan-v0` misura anche la riscansione della stampa v0 fatta nella stessa sessione (in `09_verify_v1/before/`): è il confronto alla pari che chiede la pagina Notion 06. Senza, usa le misure del passo 6 e il report avverte che il confronto non è alla pari.
+- Gli esiti possibili sono tre:
+  - `accepted`: la scala corretta segue l'obiettivo e gli estremi non sono cambiati. Si guarda la foto di prova corretta: se luci e ombre hanno dettaglio dove quella non corretta lo perdeva, `uv run printlab promote cal-01-v0 --photo-ok`;
+  - `refine`: la catena è stabile ma la scala è ancora lontana. `uv run printlab refine CAL-01` scrive il profilo `cal-01-v1` in `09_profile_v1/` (correzione composta, MATH §8), poi `printlab sheet CAL-01 --profile cal-01-v1` prepara il foglio v2 e si ripete dal passo 7b;
+  - `recheck-exposure`: il bianco carta o il blu pieno sono diversi dalla prima stampa, o c'è un plateau agli estremi. Prima si rifà il tempo base e si controllano lampada, distanza, carta e chimica; la curva non si tocca.
+- `promote` porta un profilo a `accepted` solo con una verifica superata della sua curva, `--photo-ok` e la catena del diario completa: se manca qualcosa, lo elenca. Con `--to candidate` ci si ferma a metà (verifica superata, foto non ancora giudicata); `--to retired` ritira un profilo.
+- `refine` si rifiuta quando l'errore è già dentro il rumore della misura: un'altra correzione aggiungerebbe solo rumore.
+- Teoria e figure: [capitolo 10](teoria/10-verifica-e-raffinamento.md).
+
+![Il ciclo di verifica sul laboratorio virtuale: v0 senza curva, v1 da raffinare, v2 accettata.](img/doc-verify.png)
+
+## E se cambio carta?
+
+```bash
+uv run printlab check-paper CAL-01 /percorso/scansione_carta_nuova.tif --paper "Fabriano Artistico 300 g" --exposure-s 720
+```
+
+- Si usa la pellicola corretta che si ha già (foglio v1 o successivo, `--sheet`), dopo aver rifatto il tempo base con la carta nuova.
+- Scansione, misure, `papercheck.json` e `papercheck.html` vanno in `10_paper_<nome-carta>/`.
+- `--exposure-s` è il tempo base trovato con la carta nuova: entra nella catena del profilo derivato.
+- `keep`: la curva regge. Il tool scrive in quella cartella un profilo derivato in bozza (`cal-01-v0-<nome-carta>`), con la stessa curva e la carta nuova nella catena. La prova vale come verifica: dopo aver guardato la foto di prova sulla carta nuova, `printlab promote cal-01-v0-<nome-carta> --photo-ok`.
+- Se si rifà la prova (`--force`) e l'esito diventa `new-calibration`, il profilo derivato viene rimosso.
+- `new-calibration`: la carta ha una risposta di forma diversa. Si apre un nuovo esperimento con la carta nuova e si riparte dal passo 1.
+
 ## Visite al laboratorio
 
 - **Visita 1** (dopo M2): consegna del foglio v0 e della scheda di stampa; domande di R8 (stampante, pellicola, ppi, 16 bit, preset).
 - **Visita 2**: scansione della scala esposta (passo 5); domande di R4 (scanner, software, correzioni).
 - **Visita 3** (dopo M5): stampa del foglio corretto (passo 7b).
+- **Visita 4** (dopo M6): scansione della stampa corretta e, nella stessa sessione e con le stesse impostazioni, di nuovo della stampa v0 (passo 9a). Una scansione per stampa.
 
 Ogni ciclo dura giorni (24 h di asciugatura): tutto ciò che si può verificare si verifica prima sul laboratorio virtuale (`printlab.sim`).

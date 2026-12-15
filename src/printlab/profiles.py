@@ -8,7 +8,8 @@ from pydantic import ValidationError
 from printlab.io.hashing import sha256_file
 from printlab.model.profile import Profile
 
-PROFILE_GLOB = "*_profile_*/profile.json"
+PROFILE_GLOBS = ("*_profile_*/profile.json", "10_paper_*/profile.json")
+"""Profiles of an experiment: from fit and refine, and derived for another paper (ADR-002)."""
 
 
 class ProfileError(Exception):
@@ -43,11 +44,12 @@ def find_profile(ref: str, *, experiments: Path, prefer: Path | None = None) -> 
     folders = [prefer] if prefer is not None else []
     folders.append(experiments)
     for folder in folders:
-        pattern = PROFILE_GLOB if folder == prefer else f"*/{PROFILE_GLOB}"
+        prefix = "" if folder == prefer else "*/"
         if not folder.is_dir():
             continue
         found = []
-        for path in sorted(folder.glob(pattern)):
+        candidates = {path for glob in PROFILE_GLOBS for path in folder.glob(prefix + glob)}
+        for path in sorted(candidates):
             loaded = load_profile(path)
             if loaded.profile.id == ref:
                 found.append(loaded)

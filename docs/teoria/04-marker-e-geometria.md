@@ -28,6 +28,8 @@ Nella cianotipia il "nero" è blu e nel canale rosso, con una stampa debole, car
 
 L'immagine speculare di un marker ArUco in generale **non** è un marker valido: specchiare inverte l'ordine dei bit in modo non riducibile a una rotazione. Per gli ID 0–3 di `DICT_4X4_50` l'immagine speculare non viene decodificata come nessun codice del dizionario. Questo permette di riconoscere la pellicola appoggiata dal lato sbagliato: la stampa esce specchiata, i marker non si leggono direttamente ma si leggono tutti sull'immagine ribaltata.
 
+Non vale per tutti i codici: 8, 9, 17 e 47 sono **simmetrici**, e il loro specchio si legge come il codice stesso. Per questo il tool non li usa mai. Ogni versione del foglio ha quattro ID propri (v0: 0-3, v1: 4-7, v2: 10-13, ..., ADR-002): una scansione della stampa sbagliata si riconosce subito, perché i marker trovati appartengono a un altro foglio. Un test controlla tutti i 50 codici del dizionario.
+
 ## Omografia
 
 Il passaggio da un piano (il foglio) a un altro (il sensore dello scanner) è un'**omografia**, una trasformazione proiettiva a 8 gradi di libertà:

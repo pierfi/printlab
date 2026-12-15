@@ -116,7 +116,7 @@ La scala doppia vede e annulla solo la componente **dispari** dell'errore d'espo
 
 ### 3.1 Geometria
 
-1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, ID 0–3, lato 20 mm, R-03) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5–99,5 %.
+1. Rilevare i 4 marker ArUco (`DICT_4X4_50`, lato 20 mm, R-03; ID 0-3 nel foglio v0, quattro ID propri per ogni versione successiva, ADR-002) sul canale con più contrasto (rosso per la cianotipia), dopo un filtro gaussiano di 0,085 mm e lo stiramento del contrasto ai percentili 0,5–99,5 %.
 2. Calcolare l'omografia `H` dai **16 angoli** dei 4 marker (posizioni nominali in mm del layout → pixel), ai minimi quadrati (`cv2.findHomography`, metodo 0). Con i soli 4 centri l'omografia passerebbe esattamente per i punti e l'errore di riproiezione sarebbe sempre zero; con 16 angoli è sovradeterminata e l'errore misura davvero la qualità del rilevamento.
 3. Ogni patch è un rettangolo nominale in mm → proiettato in pixel con `H`.
 4. Controlli: errore di riproiezione medio < 0,5 mm; scala stimata (pixel per mm al centro del foglio, dallo jacobiano di `H`) coerente con i dpi dichiarati della scansione (±5 %); se il rilevamento riesce solo sull'immagine ribaltata → `FILM_FLIPPED`. In quel caso gli angoli trovati si riportano alle coordinate dell'immagine com'è salvata (`x → W − 1 − x`): lo specchio entra in `H` (determinante negativo) e le misure si fanno sulla scansione originale.
@@ -173,17 +173,83 @@ La formula vale in ogni spazio, con il segno giusto: in `density` la carta ha `m
 
 ## 4. Tempo base (passo 3)
 
-Il giudizio principale è **visivo** (Piero non ha uno scanner). Il tool offre un aiuto opzionale da scansione o da **una sola foto del telefono** delle strisce: nella stessa foto la luce è comune, quindi i confronti **relativi** tra strisce sono affidabili anche se i valori assoluti non lo sono.
+Il giudizio principale è **visivo**, sulle strisce asciutte (l'utente non ha uno scanner). `printlab basetime` è un aiuto opzionale da **una sola foto** del telefono (o da una scansione) delle strisce: nella stessa foto la luce è comune, quindi i confronti **relativi** tra strisce sono affidabili anche se i valori assoluti non lo sono (R-17). Il risultato è `trust: relative`: non produce profili né densità, e `measure` rifiuta le foto (`INPUT_IS_PHOTO`). La teoria è nel [capitolo 11](teoria/11-tempo-base.md).
 
-Per tempi `t_k` crescenti e misure normalizzate rispetto al bianco carta della stessa foto:
+### 4.1 Bande e zone di lettura
+
+L'immagine, ritagliata sulla zona delle strisce (`--crop x,y,l,a` in pixel, oppure un ritaglio fatto prima), contiene `N = K + 1` bande: `K` strisce esposte ai tempi `t_k` e una striscia di carta mai esposta, prima o ultima (`--paper first|last`). Le bande sono affiancate da sinistra a destra (`horizontal`) o dall'alto in basso (`vertical`); i tempi si danno nell'ordine delle bande.
+
+1. Profilo 1D: per ogni posizione lungo l'asse delle bande, la mediana del rosso lungo le strisce, smussata con una gaussiana di 0,02 bande.
+2. Si parte da `N` bande uguali. Ogni confine si sposta sul massimo del modulo del gradiente entro ±15% della larghezza di banda.
+3. Un confine tra due bande quasi uguali (differenza dei livelli < max(0,01; 4·σ del profilo)) non si vede: prende lo spostamento interpolato dei confini visibili.
+4. Se un confine netto (tre volte sopra quella soglia) cade oltre ±15%, oppure ha un secondo massimo più alto del 60% del primo, si torna alle bande uguali e si segnala `PHOTO_GEOMETRY`.
+5. ROI: il 60% centrale di ogni banda, nelle due direzioni. Un'anteprima PNG mostra bande e ROI in bianco e nero puri.
+
+### 4.2 Lettura di una striscia
+
+Sul rosso **codificato** (spazio `red`, §3.3, nessuna linearizzazione):
 
 ```
-d_k = 1 − m_k / m_paper                     # "quanto è blu" (0 = bianco)
-Δ_k = d_{k+1} − d_k
-t_base = min{ t_k : d_max − d_k ≤ δ }       con δ = max(0.02, 3·σ_d)
+m_k    = mediana(ROI_k)
+σ_m,k  = 1,4826 · MAD(mediane dei 4×4 blocchi della ROI) / √16      (minimo s_floor, §3.2)
+d_k    = 1 - m_k / m_paper,k                    # quanto è blu: 0 = carta
+σ_d,k  = √(σ_m,k² + σ_m,paper²) / m_paper,k     # ≈ √2 · σ_m / m_paper
+σ_d    = mediana sulle strisce di σ_d,k
 ```
 
-`σ_d` è il rumore stimato dalla dispersione interna delle strisce. Il report mostra la curva `d(t)` come nello schema del documento Notion (passo 3). Nessun modello parametrico è obbligatorio; un fit di saturazione `d(t) = d_∞ (1 − e^{−t/τ})` è solo un aiuto visivo (ricerca R7).
+Le mediane dei blocchi vedono la stesura e la luce dentro la striscia, che sono correlate nello spazio: la loro dispersione regge la correlazione, quella dei pixel (gonfiata dalla trama della carta) no. Il rapporto `m_k / m_paper` annulla il guadagno dell'esposizione automatica e del bilanciamento del bianco.
+
+**Carta locale** (`--paper-edge start|end`): una fascia in testa (o in fondo) a tutte le strisce, coperta per tutto il tempo, lunga il 15% della striscia. Allora `m_paper,k` è la mediana della fascia della stessa striscia e il rapporto annulla il gradiente di luce **tra** le strisce. Senza fascia `m_paper,k = m_paper`, la striscia carta, per tutte.
+
+### 4.3 Criterio
+
+Con le strisce in ordine di tempo:
+
+```
+δ      = max(0,02; 3·σ_d)
+d_max  = max d_k
+t_base = min{ t_k : d_max - d_k ≤ δ }
+```
+
+È il "tempo minimo per il blu massimo" (R-07): il primo tempo che non si distingue dal massimo. Il tempo base non è definito in modo netto; `δ` ne fissa il margine.
+
+**Equivalenza di δ.** Vicino alla Dmax della cianotipia (D 1,0-1,4 sopra la carta, carta ≈ 0,85 nel rosso), `δ = 0,02` nel rosso codificato vale circa 2 L* del rosso e **0,05-0,07 D**: il gradino "appena distinguibile" di Ware. In riflettanza lineare lo stesso numero varrebbe 0,09-0,22 D, troppo largo: per questo il criterio lavora sul valore codificato. Il report converte `δ` e il gradino `d_max - d_base` in densità con la decodifica sRGB (`linearization: srgb_approx`), **solo come informazione**:
+
+```
+D(d) = -log10( lin((1 - d) · m_paper) / lin(m_paper) ),   lin = decodifica sRGB (§3.3)
+```
+
+### 4.4 Controlli
+
+Forma della curva (il tempo base si calcola comunque su `d_max`):
+
+| Codice | Condizione | Che cosa dire |
+|---|---|---|
+| `BASETIME_NOT_REACHED` | `d_K - d_(K-1) > δ` | l'ultima striscia scurisce ancora: allungare i tempi |
+| `BASETIME_ALL_SATURATED` | `t_base` è il primo tempo | già la prima striscia è al massimo: accorciare i tempi |
+| `PHOTO_NONMONOTONIC` | dopo `t_base` la curva cala di più di `δ` rispetto al massimo raggiunto | ossidazione incompleta, riflessi, gradiente o tone mapping locale: il tool non sceglie |
+| `BASETIME_TOO_EARLY` | senza perossido e meno di 24 h dal lavaggio | il blu non è ancora tornato (R-07) |
+
+Foto (soglie iniziali, tarate sul simulatore `printlab.sim.striptest`):
+
+| Codice | Condizione | Gravità |
+|---|---|---|
+| `PHOTO_CLIPPED` | in una ROI più dello 0,5% dei pixel di un canale è ≤ 1/255 o ≥ 254/255 | errore se è un riferimento carta, altrimenti avviso |
+| `PHOTO_UNEVEN` | riferimenti carta (striscia carta e fasce coperte): `(max - min) / mediana > 3%` | errore oltre l'8% |
+| `PHOTO_SINGLE_PAPER` | un solo riferimento carta: l'uniformità non si può controllare | nota |
+| `PHOTO_EXPOSURE` | `m_paper < 0,35` oppure `> 0,97` | avviso |
+| `PHOTO_NOISY` | `σ_d > 0,02/3`: il rumore allarga `δ` oltre il minimo | avviso |
+| `PHOTO_GLARE` | più del 2% dei pixel di una striscia sopra `m_paper + 3·s_paper` | avviso |
+| `PHOTO_SMALL_ROI` | una ROI sotto i 2000 pixel | avviso |
+| `PHOTO_GEOMETRY` | bordi delle strisce non trovati (§4.1) | avviso |
+| `PHOTO_HDR` | EXIF `CustomRendered` ∈ {2, 3, 7} oppure `CompositeImage` ∈ {2, 3} | avviso |
+| `PHOTO_8BIT` | file a 8 bit | nota |
+
+Con un errore il tempo base non si salva nel manifest (`--save`). Con avvisi sulla foto il tool ripete le istruzioni di scatto (R-17, decisione 8).
+
+### 4.5 Fit di saturazione (indicativo)
+
+`d(t) = d_∞ (1 - e^(-t/τ))`, ai minimi quadrati pesati, è disegnato tratteggiato nel report come aiuto per l'occhio: non entra nel criterio e `τ` non si riporta. Con l'auto-mascheratura (il blu già formato scherma lo strato sotto) la coda reale è più lunga di un'esponenziale, che tende a dare `τ` troppo corto e `d_∞` troppo basso (R-07).
 
 ---
 
@@ -318,6 +384,13 @@ Il tool salva le correzioni come **catena** (`parent_profile` + LUT locale) e an
 
 **Criterio di arresto.** Iterare solo se l'errore supera il rumore: se `max|e_i| < 3σ` la catena è già al limite di misura e un'altra iterazione aggiunge solo rumore (nel prototipo, alla seconda iterazione l'errore non scende: 0,009 → 0,013 con σ = 0,006).
 
+In Print Lab (`printlab refine`, `calibrate/verify.py`):
+
+- `f₁` si stima dalla scala del foglio `vN` misurata con i valori `p` **di progetto** (il layout conserva anche `p_written = c₁(p)`, ma il fit usa `p`); `c₂` è la sua inversione contro lo stesso obiettivo `g` del profilo padre.
+- Il profilo raffinato `cal-01-vN` ha `parent` = profilo stampato, `lut` = `c₂`, `lut_composed` = `c_tot`. Il negativo riceve sempre `lut_composed` quando c'è.
+- `refine` rifiuta se `max|e_i| < 3σ` sulla scala corretta (si forza con `--force`).
+- Nel laboratorio virtuale (scenario `shape-drift`: tra v0 e v1 i mezzitoni scuriscono, gli estremi restano): v1 ha MAE 0,036 e E_max 0,057 (da raffinare), v2 con `c_tot` ha MAE 0,0006 e E_max 0,002.
+
 ---
 
 ## 9. Metriche di qualità
@@ -335,6 +408,42 @@ uniformità = CV(y_{i+1} − y_i)                    (coefficiente di variazione
 
 Valori indicativi di accettazione per il profilo v1 (da confermare con dati reali, ricerca R6): `E_max ≤ 0,05`, `MAE ≤ 0,02`, separabili ≥ 18/20, nessun plateau centrale.
 Con lo spazio `lstar` si riporta anche `ΔE*` (solo ΔL*, la tinta non si corregge).
+
+### 9.1 La decisione della verifica (passo 9b)
+
+Si confrontano due stampe misurate contro lo stesso obiettivo `g`: la prima (v0, senza curva) e quella corretta (vN, stampata con la curva del profilo). L'errore misurato della corretta è l'errore della catena corretta.
+
+**Estremi invariati** (criterio 2 della pagina Notion 06). Con `span = m_paper,0 − m_Dmax,0` della prima stampa (col segno di §3.4):
+
+```
+Δ_Dmax  = (m_Dmax,N  − m_Dmax,0)  / span        positivo = blu più chiaro
+Δ_paper = (m_paper,N − m_paper,0) / span
+estremi ok  ⇔  |Δ_Dmax| ≤ τ  e  |Δ_paper| ≤ τ,     τ = max(0,03; 3σ)
+```
+
+`σ` è il maggiore dei due rumori di misura (§5.4). 0,03 della scala corrisponde a circa un gradino di una scala a 31: valore **provvisorio**, tarato sul laboratorio virtuale (scenario `lamp-drift`, dose × 0,85: Δ_Dmax = +0,17). Il confronto è alla pari solo se le due stampe sono scansionate nella stessa sessione: per questo `verify --rescan-v0` misura la riscansione della prima stampa fatta insieme alla corretta.
+
+**Esito**, nell'ordine:
+
+1. `recheck-exposure` se gli estremi sono cambiati, o se la scala corretta ha un plateau al blu o alla carta: è cambiata la catena, e una nuova curva correggerebbe un problema che non è della curva. Diagnosi `EXTREMES_CHANGED`.
+2. `accepted` se la scala corretta rispetta le soglie di §9 (`ACCEPT_REAL`: MAE ≤ 0,02, E_max ≤ 0,05, separabili ≥ 90 %) e non ha plateau.
+3. altrimenti `refine` (§8). Se già `max|e_i| < 3σ` si aggiunge `NOISE_LIMITED`: il residuo non si distingue dal rumore, prima di raffinare si ripete la scansione o si controlla la stesura.
+
+In più `NOT_IMPROVED` se `MAE_N ≥ MAE_0`: la curva non corrisponde più alla catena.
+
+I criteri 3 (la foto corretta è migliore, giudizio dell'utente) e 4 (diario completo) li controlla `promote`, che porta il profilo ad `accepted` solo con una verifica `accepted` **dello stesso profilo e della stessa curva** (id del profilo e hash dei valori di `c_tot`, che non cambia con lo stato; la si cerca in tutti gli esperimenti), l'opzione `--photo-ok` e tutti i campi della catena compilati.
+
+### 9.2 Cambio carta
+
+Si stampa la pellicola corretta che si ha già (foglio vN) sulla carta nuova, dopo aver rifatto il tempo base con quella carta (§4). La normalizzazione di §3.4 usa carta e blu pieno della stessa stampa, quindi un Dmax diverso si assorbe da solo: conta la **forma** della risposta.
+
+```
+keep             ⇔  la scala sulla carta nuova rispetta le soglie di §9 e non ha plateau
+new-calibration  altrimenti
+Δ_Dmax,carta = (m_Dmax,nuova − m_Dmax,vecchia) / span_vecchia     solo informativo
+```
+
+Con `keep` il tool scrive un profilo derivato in bozza: `lut` = identità, `lut_composed` = la curva del profilo di partenza, `parent` = profilo di partenza, `chain.paper` = carta nuova e `chain.exposure_s` = il tempo base trovato con quella carta (`--exposure-s`; senza, resta da compilare). Ogni profilo dichiara la sua catena (CLAUDE.md). La prova stessa è la verifica della curva sulla carta nuova: `promote` la accetta come prova per il profilo derivato, mai la verifica del profilo di partenza sulla carta vecchia. Carta e tempo sono del profilo derivato; gli altri campi della catena vengono dal diario. Nel laboratorio virtuale: carta B con Dmax più chiaro e stessa forma (`paper-b`) → `keep`, MAE 0,018; carta B più morbida (`paper-b-soft`) → `new-calibration`, MAE 0,11.
 
 ---
 

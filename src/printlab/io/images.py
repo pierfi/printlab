@@ -260,7 +260,8 @@ def _read_pillow_photo(path: Path, fmt: str, max_pixels: int) -> Photo:
         with _pillow_limit(max_pixels), Image.open(BytesIO(raw)) as im:
             w, h = im.size
             _check_size(path, h, w, max_pixels)
-            if im.format != fmt:
+            # MPO (phones: a JPEG with extra frames) is read as its first frame, a JPEG
+            if im.format != fmt and not (fmt == "JPEG" and im.format == "MPO"):
                 raise ImageReadError(
                     f"{path.name}: il contenuto è {im.format}, non {fmt} come dice l'estensione"
                 )
