@@ -101,7 +101,7 @@ uv run printlab measure CAL-01 /percorso/scansione_v1.tif --sheet v1
 uv run printlab verify CAL-01 --rescan-v0 /percorso/scansione_v0_di_nuovo.tif
 ```
 
-- `measure --sheet v1` copia la scansione in `09_scan_v1/` e scrive le misure in `09_measure_v1/`. Ogni foglio ha i suoi marker: se si misura la scansione sbagliata, il tool lo dice ("nella scansione ci sono i marker del foglio v0") e non copia niente.
+- `measure --sheet v1` copia la scansione in `09_scan_v1/` e scrive le misure in `09_measure_v1/`. Ogni foglio ha i suoi marker: se si misura la scansione sbagliata, il tool lo dice ("nella scansione ci sono i marker del foglio v0") e non copia niente. Senza `--space` usa lo stesso spazio di misura della stampa v0: `verify` e `refine` rifiutano misure in uno spazio diverso da quello del profilo.
 - `verify` confronta la stampa corretta con la prima e scrive in `09_verify_v1/` `verify.json` e `verify.html`. Con `--rescan-v0` misura anche la riscansione della stampa v0 fatta nella stessa sessione (in `09_verify_v1/before/`): è il confronto alla pari che chiede la pagina Notion 06. Senza, usa le misure del passo 6 e il report avverte che il confronto non è alla pari.
 - Gli esiti possibili sono tre:
   - `accepted`: la scala corretta segue l'obiettivo e gli estremi non sono cambiati. Si guarda la foto di prova corretta: se luci e ombre hanno dettaglio dove quella non corretta lo perdeva, `uv run printlab promote cal-01-v0 --photo-ok`;

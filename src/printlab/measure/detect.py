@@ -161,8 +161,9 @@ def locate_from_corners(
     if pts.shape != (4, 2):
         raise ValueError("servono esattamente 4 punti (x, y)")
     expected = layout.marker_centers_mm()
+    ids = sorted(expected)  # each sheet's own ids, ascending in corner order (ADR-002)
     order = [1, 0, 3, 2] if flipped else [0, 1, 2, 3]
-    src = np.array([expected[i] for i in order], dtype=np.float64)
+    src = np.array([expected[ids[i]] for i in order], dtype=np.float64)
     h = cv2.getPerspectiveTransform(src.astype(np.float32), pts.astype(np.float32))
     hom = np.asarray(h, dtype=np.float64)
     if not np.all(np.isfinite(hom)) or abs(np.linalg.det(hom)) < 1e-12:

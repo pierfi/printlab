@@ -82,6 +82,16 @@ def _read_measurements(path: Path, hint: str) -> SheetMeasurements:
     return SheetMeasurements.from_json(path.read_bytes())
 
 
+def _same_space(meas: SheetMeasurements, path: Path, profile: Profile) -> None:
+    """A curve fitted in one measurement space says nothing about readings in another."""
+    if meas.space != profile.measurement.space:
+        raise ExperimentError(
+            f"le misure di {path} usano lo spazio {meas.space}, il profilo {profile.id} lo "
+            f"spazio {profile.measurement.space}: rifai la misura con --space "
+            f"{profile.measurement.space} --force"
+        )
+
+
 def printed_profile(exp_folder: Path, layout: SheetLayout) -> LoadedProfile:
     """The profile whose curve is on a corrected sheet, checked against the values the layout
     says were written: a profile recomputed after the print would verify the wrong curve."""
@@ -170,6 +180,7 @@ def verify_experiment(
         after_path,
         f"misura prima la scansione di verifica con 'printlab measure --sheet {version}'.",
     )
+    _same_space(after_meas, after_path, loaded.profile)
     notes: list[str] = []
     if rescan_v0 is not None:
         before_out = measure_scan(
@@ -262,12 +273,11 @@ def refine_profile(exp_folder: Path, *, version: str = "v1", force: bool = False
     parent = printed_profile(exp_folder, load_layout(exp_folder, version))
     target = parent.profile.target.to_spec()
     meas_path = exp_folder / folder_name("measure", version) / MEASUREMENTS_FILE
-    fit = _fit(
-        _read_measurements(
-            meas_path, f"misura prima la scansione con 'printlab measure --sheet {version}'."
-        ),
-        target,
+    meas = _read_measurements(
+        meas_path, f"misura prima la scansione con 'printlab measure --sheet {version}'."
     )
+    _same_space(meas, meas_path, parent.profile)
+    fit = _fit(meas, target)
     if noise_limited(fit) and not force:
         raise ExperimentError(
             f"l'errore della stampa corretta (massimo {fit.measured.emax:.3f}) è già dentro il "

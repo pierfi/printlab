@@ -209,3 +209,26 @@ def test_promote_by_relative_path(flow: dict[str, Path], monkeypatch: pytest.Mon
     monkeypatch.chdir(flow["root"])
     out = ok("promote", "CAL-01/09_profile_v1/profile.json", "--to", "candidate", "--root", ".")
     assert "candidate" in out
+
+
+def test_measurement_space_follows_v0_and_must_match_the_profile(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    root = tmp_path_factory.mktemp("space")
+    lab = tmp_path_factory.mktemp("lab")
+    exp = root / "CAL-01"
+    r = ("--root", str(root))
+    ok("init", "CAL-01", *r)
+    ok("sheet", "CAL-01", "--ppi", "150", *r)
+    scan0 = print_and_scan(exp / "02_sheet_v0", lab / "v0.tif", 1)
+    ok("measure", "CAL-01", str(scan0), "--space", "luma", "--provisional-space", *r)
+    ok("fit", "CAL-01", *r)
+    ok("sheet", "CAL-01", "--profile", "cal-01-v0", *r)
+    scan1 = print_and_scan(exp / "07_sheet_v1", lab / "v1.tif", 2)
+    ok("measure", "CAL-01", str(scan1), "--sheet", "v1", *r)  # no --space: like v0
+    meas = json.loads((exp / "09_measure_v1" / "measurements.json").read_text(encoding="utf-8"))
+    assert meas["space"] == "luma"
+    ok("verify", "CAL-01", *r)
+    ok("measure", "CAL-01", str(scan1), "--sheet", "v1", "--space", "red", "--force", *r)
+    assert "spazio red" in fail("verify", "CAL-01", "--force", *r)
+    assert "spazio red" in fail("refine", "CAL-01", "--force", *r)

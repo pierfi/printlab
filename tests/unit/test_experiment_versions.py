@@ -106,3 +106,25 @@ def test_detect_markers_keeps_only_the_requested_ids() -> None:
     assert set(detect_markers(img, 360, SHEET_MARKER_IDS)) == set(range(8))
     assert set(detect_markers(img, 360, (4, 5, 6, 7))) == {4, 5, 6, 7}
     assert set(detect_markers(img, 360)) == {0, 1, 2, 3}
+
+
+def test_manual_corners_use_the_markers_of_the_sheet() -> None:
+    """--corners on a corrected sheet: its markers are 4-7, not 0-3 (ADR-002)."""
+    from datetime import date
+
+    from printlab.core.tonal import Lut
+    from printlab.measure.detect import locate_from_corners
+    from printlab.sim.scenarios import corrected_sheet
+    from printlab.targets.sheet import SheetSpec
+
+    layout = corrected_sheet(
+        SheetSpec("S", date(2026, 12, 15), "t", ppi=150), Lut.identity()
+    ).layout
+    centers = layout.marker_centers_mm()
+    assert sorted(centers) == [4, 5, 6, 7]
+    dpi = 200.0
+    pts = np.array([centers[i] for i in sorted(centers)]) * dpi / 25.4
+    loc = locate_from_corners(pts, dpi, layout)
+    assert loc.scale_ratio == pytest.approx(1.0, abs=1e-6)
+    mm = np.array([[100.0, 150.0]])
+    np.testing.assert_allclose(loc.to_px(mm), mm * dpi / 25.4, atol=1e-6)

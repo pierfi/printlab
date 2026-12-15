@@ -466,6 +466,10 @@ def measure_scan(
         raise ExperimentError(str(exc)) from exc
     dpi_value, dpi_source, warnings = _parse_dpi(sc.info.ppi, dpi)
     warnings += camera_warnings
+    if space is None and version_index(version) > 0:
+        first = exp_folder / folder_name("measure", "v0") / MEASUREMENTS_FILE
+        if first.is_file():  # a corrected sheet is read like the first one (MATH §9.1)
+            space = SheetMeasurements.from_json(first.read_bytes()).space
     space = space or default_space(manifest.process)
     if sc.bits == 8:
         warnings.append(
