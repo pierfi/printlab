@@ -97,7 +97,7 @@ def save_manifest(folder: Path, manifest: ExperimentManifest) -> None:
 
 
 def record_file(
-    manifest: ExperimentManifest, folder: Path, path: Path, role: str, step: str
+    manifest: ExperimentManifest, folder: Path, path: Path, role: str, step: str | None
 ) -> None:
     """Add (or replace, for regenerated outputs) the record of a file with its hash."""
     rel = path.relative_to(folder).as_posix()
@@ -317,12 +317,15 @@ def default_space(process: Process) -> MeasurementSpace:
     return "red" if process == Process.CYANOTYPE_CLASSIC else "luma"
 
 
-def scan_destination(exp_folder: Path, scan: Path, version: str = "v0") -> Path:
-    """Where the scan is kept in the experiment (step 5 or 9a folder). Refuses a missing file
-    and a different file already stored under the same name: scans are never replaced."""
+def scan_destination(
+    exp_folder: Path, scan: Path, version: str = "v0", folder: Path | None = None
+) -> Path:
+    """Where the scan is kept in the experiment (step 5 or 9a folder, or ``folder``). Refuses a
+    missing file and a different file already stored under the same name: scans are never
+    replaced."""
     if not scan.is_file():
         raise ExperimentError(f"scansione non trovata: {scan}")
-    dest = exp_folder / folder_name("scan", version) / scan.name
+    dest = (folder or exp_folder / folder_name("scan", version)) / scan.name
     replaced = dest.exists() and scan.resolve() != dest.resolve()
     if replaced and sha256_file(dest) != sha256_file(scan):
         raise ExperimentError(
@@ -332,10 +335,12 @@ def scan_destination(exp_folder: Path, scan: Path, version: str = "v0") -> Path:
     return dest
 
 
-def import_scan(exp_folder: Path, scan: Path, version: str = "v0") -> Path:
+def import_scan(
+    exp_folder: Path, scan: Path, version: str = "v0", folder: Path | None = None
+) -> Path:
     """Copy the scan into the experiment unless it is already there. The original is never
     modified; an existing copy with different content is never replaced."""
-    dest = scan_destination(exp_folder, scan, version)
+    dest = scan_destination(exp_folder, scan, version, folder)
     if not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(scan, dest)
@@ -396,18 +401,24 @@ def measure_scan(
     flipped: bool = False,
     paper: RectMM | None = None,
     force: bool = False,
+    dest: Path | None = None,
+    steps: tuple[str, str] | None = None,
 ) -> MeasureOutputs:
     """Step 6, first half: import the scan, locate the sheet, read every zone, write
-    ``measurements.json`` and the control overlay (MATH §3)."""
+    ``measurements.json`` and the control overlay (MATH §3).
+
+    ``dest``: one folder for the scan copy and the measurements, instead of the step folders
+    of ``version`` (the rescan of v0 in step 9, the paper change). ``steps``: the manifest steps
+    of the scan and of the measurements (default 5/6 for v0, 9a/9b for later sheets)."""
     manifest = load_manifest(exp_folder)
     layout = load_layout(exp_folder, version)
-    out = exp_folder / folder_name("measure", version)
+    out = dest or exp_folder / folder_name("measure", version)
     json_path, overlay_path = out / MEASUREMENTS_FILE, out / OVERLAY_FILE
     if json_path.exists() and not force:
         raise ExperimentError(
             f"{json_path} esiste già: usa --force per rifare la misura (la scansione resta)."
         )
-    scan_destination(exp_folder, scan, version)  # fail early, before any work
+    scan_destination(exp_folder, scan, version, dest)  # fail early, before any work
     try:
         sc = read_scan(scan)  # read-only; the copy is made once the sheet is found
     except ValueError as exc:
@@ -448,7 +459,7 @@ def measure_scan(
         raise ExperimentError(str(exc)) from exc
     loc = result.location
     h, w = sc.data.shape[:2]
-    copy = import_scan(exp_folder, scan, version)
+    copy = import_scan(exp_folder, scan, version, dest)
     measurements = to_measurements(
         result,
         layout,
@@ -473,7 +484,7 @@ def measure_scan(
     json_path.write_text(measurements.to_json(), encoding="utf-8")
     draw_overlay(overlay_path, sc.red_or_gray(), layout, loc, result.zones, result.readings)
 
-    scan_step, measure_step = ("9a", "9b") if version_index(version) > 0 else ("5", "6")
+    scan_step, measure_step = steps or (("9a", "9b") if version_index(version) > 0 else ("5", "6"))
     record_file(manifest, exp_folder, copy, "scan", scan_step)
     record_file(manifest, exp_folder, json_path, "measurements", measure_step)
     record_file(manifest, exp_folder, overlay_path, "overlay", measure_step)

@@ -21,6 +21,7 @@ from printlab.model.measurement import ScanInfo, SheetMeasurements
 from printlab.sim.chain import (
     mid_plateau,
     s_curve_with_blue_plateau,
+    shape_drift,
     smooth_s_curve,
     soft_paper,
     white_plateau,
@@ -130,6 +131,11 @@ SCENARIOS: Final[dict[str, Scenario]] = {
             "lamp-drift",
             dose=0.85,
             description_it="lampada più debole o più lontana: il 15 % di UV in meno",
+        ),
+        Scenario(
+            "shape-drift",
+            response=shape_drift,
+            description_it="stesura o asciugatura diverse: stessi estremi, mezzitoni più scuri",
         ),
         Scenario(
             "paper-b",

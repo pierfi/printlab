@@ -34,6 +34,7 @@ EXPECTED: Final[dict[str, set[str]]] = {
     # a single print looks regular: lamp drift and another paper show only against a second
     # print, in verify and check-paper (M6)
     "lamp-drift": set(),
+    "shape-drift": set(),
     "paper-b": set(),
     "paper-b-soft": set(),
 }

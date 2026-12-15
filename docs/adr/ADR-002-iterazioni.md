@@ -23,7 +23,8 @@ Dopo la prima curva (profilo v0) la calibrazione può richiedere altri giri: fog
 - Ogni versione del foglio ha **quattro marker propri** (v0: 0-3, v1: 4-7, v2: 10-13...; esclusi gli ID simmetrici allo specchio 8, 9, 17, 47). `measure` cerca quelli del foglio indicato e, se trova quelli di un altro, lo dice. Quando esistono fogli corretti, `measure` vuole `--sheet`.
 - Il profilo `v0` nasce con `fit`; i successivi con `refine`, che salva `parent`, la correzione locale `lut` e la composta `lut_composed`.
 - Stato del profilo: `draft` (appena calcolato) → `candidate` (verifica numerica superata) → `accepted` (anche la foto convince e il diario è completo) → `retired`. Solo `promote` cambia lo stato; la verifica scrive un proprio file e non tocca il profilo.
-- La verifica si lega alla curva, non al file: registra l'hash dei valori della LUT applicata, che non cambia quando cambia lo stato.
+- La verifica si lega al profilo e alla curva, non al file: registra l'id del profilo stampato e l'hash dei valori della LUT applicata, che non cambia quando cambia lo stato. Per un profilo derivato da `check-paper` la prova è la prova carta che l'ha prodotto.
+- I profili si cercano in `*_profile_*/` e, per quelli derivati per un'altra carta, in `10_paper_*/`.
 
 ## Conseguenze
 

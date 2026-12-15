@@ -15,5 +15,6 @@ Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si s
 | 7 | [Materiali e ricalibrazione](07-materiali.md) | carta, chimica, luce: cosa cambia la curva e quando rifarla |
 | 8 | [Leggere il report](08-diagnosi.md) | rumore di una lettura, plateau, riferimenti come testimoni, "lineare" in che cosa |
 | 9 | [Dalla foto al negativo](09-negativi.md) | profili ICC, mixer monocromatico, dimensione fisica, striscia di controllo |
+| 10 | [Verifica, raffinamento e cambio carta](10-verifica-e-raffinamento.md) | estremi invariati, composizione c₁∘c₂, arresto sul rumore, stati del profilo, carta nuova |
 
 Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.

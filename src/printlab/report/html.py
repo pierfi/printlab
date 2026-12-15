@@ -129,14 +129,7 @@ def _chain_rows(chain: Chain) -> list[tuple[str, str]]:
     return out
 
 
-def render_report(
-    fit: WedgeFit,
-    profile: Profile,
-    *,
-    experiment_id: str,
-    measurements_path: str,
-    overlay_path: str | None,
-) -> str:
+def _env() -> Environment:
     env = Environment(
         loader=FileSystemLoader(TEMPLATES),
         autoescape=select_autoescape(["html", "j2"]),
@@ -145,6 +138,192 @@ def render_report(
         keep_trailing_newline=True,
     )
     env.filters["n"] = number_it
+    return env
+
+
+CRITERION_LABEL: Final = {
+    "ERROR": "Errore dall'obiettivo",
+    "SEPARABLE": "Gradini distinguibili",
+    "NO_PLATEAU": "Niente plateau",
+    "EXTREMES": "Bianco carta e blu pieno invariati",
+}
+OUTCOME_TEXT: Final = {
+    "accepted": (
+        "Verifica superata.",
+        "La scala corretta segue l'obiettivo e la catena non è cambiata. Guarda la foto di prova "
+        "corretta: se luci e ombre hanno dettaglio dove la foto non corretta lo perdeva, "
+        "promuovi il profilo con 'printlab promote ... --photo-ok'.",
+    ),
+    "refine": (
+        "Serve un'altra correzione.",
+        "La catena è stabile ma la scala corretta è ancora lontana dall'obiettivo: "
+        "'printlab refine' calcola una correzione da comporre con quella attuale (MATH §8).",
+    ),
+    "recheck-exposure": (
+        "Ricontrolla l'esposizione prima della curva.",
+        "La stampa corretta non è confrontabile con la prima (estremi diversi o plateau): "
+        "una nuova curva correggerebbe un problema che non è della curva. Rifai il tempo base "
+        "e controlla lampada, distanza, carta e chimica.",
+    ),
+    "keep": (
+        "La curva regge con la carta nuova.",
+        "I gradini salgono regolari: il tool ha scritto un profilo derivato con la carta nuova "
+        "nella catena. Va verificato e promosso come gli altri.",
+    ),
+    "new-calibration": (
+        "Con questa carta serve una calibrazione nuova.",
+        "La forma della risposta è cambiata: apri un nuovo esperimento con la carta nuova "
+        "nella catena e riparti dal passo 1. Il profilo attuale resta valido per la carta vecchia.",
+    ),
+}
+
+
+def _svg_pair(
+    rows: list[tuple[str, WedgeFit, str]], tolerance: float, sigma: float
+) -> dict[str, Markup]:
+    return {
+        "comparison": Markup(plots.namespace_ids(plots.comparison_chart(rows), "cmp")),
+        "errors": Markup(plots.namespace_ids(plots.error_chart(rows, tolerance, sigma), "err")),
+    }
+
+
+def _source(side: Any) -> str:
+    return f"{side.measurements} (scansione sha256 {side.scan_sha256[:12]})"
+
+
+def _q(m: Any) -> str:
+    return f"{number_it(m.mae)} / {number_it(m.emax)}"
+
+
+def render_verify(result: Any, before: WedgeFit, after: WedgeFit, notes: list[str]) -> str:
+    """Report of ``printlab verify`` (a ``VerifyResult``): decision, criteria, the two wedges."""
+    title, text = OUTCOME_TEXT[result.outcome]
+    rows = [
+        (f"prima stampa ({result.before.sheet}, senza curva)", before, plots.SERIES_B),
+        (f"stampa corretta ({result.after.sheet})", after, plots.SERIES_A),
+    ]
+    q0, q1 = result.before.quality, result.after.quality
+    return (
+        _env()
+        .get_template("verify.html.j2")
+        .render(
+            title="Verifica del profilo",
+            experiment_id=result.experiment_id,
+            profile_id=result.profile_id,
+            target=result.target.kind.value,
+            created=result.created,
+            tool_version=result.tool_version,
+            outcome_title=title,
+            outcome_text=text,
+            tiles=[
+                (_q(q0), "errore medio / massimo della prima stampa"),
+                (_q(q1), "errore medio / massimo della stampa corretta"),
+                (f"{q1.separable}/{q1.intervals}", "gradini distinguibili (corretta)"),
+                (f"{result.extremes.dmax_shift:+.3f}", "spostamento del blu pieno"),
+                (f"{result.extremes.paper_shift:+.3f}", "spostamento del bianco carta"),
+                (number_it(3 * q1.sigma), "rumore della misura (3σ)"),
+            ],
+            criteria=result.criteria,
+            criterion_label=CRITERION_LABEL,
+            human_criteria=[
+                (
+                    "Foto corretta migliore",
+                    "luci e ombre con dettaglio dove la foto non corretta lo perdeva: lo dici tu "
+                    "con 'promote --photo-ok'",
+                ),
+                (
+                    "Diario completo",
+                    "tutte le impostazioni della catena annotate: lo controlla 'promote'",
+                ),
+            ],
+            diagnostics=result.diagnostics,
+            severity_label=SEVERITY_LABEL,
+            severity_icon=SEVERITY_ICON,
+            notes=notes,
+            charts_text=(
+                "In arancione la prima stampa, senza curva; in blu la stampa fatta con la "
+                "curva del profilo. La verifica guarda la seconda: deve stare sull'obiettivo."
+            ),
+            charts=_svg_pair(rows, ACCEPT_REAL.emax, after.sigma),
+            sources=[
+                (
+                    "prima stampa",
+                    _source(result.before),
+                ),
+                (
+                    "stampa corretta",
+                    _source(result.after),
+                ),
+                (
+                    "stessa sessione di scansione",
+                    "sì" if result.same_session else "no: confronto non alla pari",
+                ),
+                ("curva verificata", f"sha256 {result.curve_sha256[:12]}"),
+            ],
+        )
+    )
+
+
+def render_papercheck(
+    result: Any, new: WedgeFit, reference: WedgeFit | None, notes: list[str]
+) -> str:
+    """Report of ``printlab check-paper`` (a ``PaperCheckResult``)."""
+    title, text = OUTCOME_TEXT[result.outcome]
+    rows = [(f"carta nuova: {result.paper}", new, plots.SERIES_A)]
+    if reference is not None:
+        rows.insert(0, ("carta della calibrazione", reference, plots.SERIES_B))
+    q = result.print_.quality
+    return (
+        _env()
+        .get_template("verify.html.j2")
+        .render(
+            title=f"Cambio carta: {result.paper}",
+            experiment_id=result.experiment_id,
+            profile_id=result.profile_id,
+            target=result.target.kind.value,
+            created=result.created,
+            tool_version=result.tool_version,
+            outcome_title=title,
+            outcome_text=text,
+            tiles=[
+                (_q(q), "errore medio / massimo con la carta nuova"),
+                (f"{q.separable}/{q.intervals}", "gradini distinguibili"),
+                (f"{result.dmax_change:+.3f}", "blu pieno rispetto alla carta vecchia"),
+                (number_it(3 * q.sigma), "rumore della misura (3σ)"),
+            ],
+            criteria=result.criteria,
+            criterion_label=CRITERION_LABEL,
+            human_criteria=[],
+            diagnostics=result.diagnostics,
+            severity_label=SEVERITY_LABEL,
+            severity_icon=SEVERITY_ICON,
+            notes=notes,
+            charts_text=(
+                "La stessa pellicola corretta stampata sulla carta nuova (in blu) e, se misurata, "
+                "sulla carta della calibrazione (in arancione). Conta la forma: un blu pieno più "
+                "chiaro si normalizza, una risposta più morbida o più dura no."
+            ),
+            charts=_svg_pair(rows, ACCEPT_REAL.emax, new.sigma),
+            sources=[
+                (
+                    "stampa sulla carta nuova",
+                    _source(result.print_),
+                ),
+                ("curva provata", f"sha256 {result.curve_sha256[:12]}"),
+            ],
+        )
+    )
+
+
+def render_report(
+    fit: WedgeFit,
+    profile: Profile,
+    *,
+    experiment_id: str,
+    measurements_path: str,
+    overlay_path: str | None,
+) -> str:
+    env = _env()
     charts = {
         "response": plots.response_chart(fit),
         "correction": plots.correction_chart(fit),

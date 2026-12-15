@@ -318,6 +318,13 @@ Il tool salva le correzioni come **catena** (`parent_profile` + LUT locale) e an
 
 **Criterio di arresto.** Iterare solo se l'errore supera il rumore: se `max|e_i| < 3σ` la catena è già al limite di misura e un'altra iterazione aggiunge solo rumore (nel prototipo, alla seconda iterazione l'errore non scende: 0,009 → 0,013 con σ = 0,006).
 
+In Print Lab (`printlab refine`, `calibrate/verify.py`):
+
+- `f₁` si stima dalla scala del foglio `vN` misurata con i valori `p` **di progetto** (il layout conserva anche `p_written = c₁(p)`, ma il fit usa `p`); `c₂` è la sua inversione contro lo stesso obiettivo `g` del profilo padre.
+- Il profilo raffinato `cal-01-vN` ha `parent` = profilo stampato, `lut` = `c₂`, `lut_composed` = `c_tot`. Il negativo riceve sempre `lut_composed` quando c'è.
+- `refine` rifiuta se `max|e_i| < 3σ` sulla scala corretta (si forza con `--force`).
+- Nel laboratorio virtuale (scenario `shape-drift`: tra v0 e v1 i mezzitoni scuriscono, gli estremi restano): v1 ha MAE 0,036 e E_max 0,057 (da raffinare), v2 con `c_tot` ha MAE 0,0006 e E_max 0,002.
+
 ---
 
 ## 9. Metriche di qualità
@@ -335,6 +342,42 @@ uniformità = CV(y_{i+1} − y_i)                    (coefficiente di variazione
 
 Valori indicativi di accettazione per il profilo v1 (da confermare con dati reali, ricerca R6): `E_max ≤ 0,05`, `MAE ≤ 0,02`, separabili ≥ 18/20, nessun plateau centrale.
 Con lo spazio `lstar` si riporta anche `ΔE*` (solo ΔL*, la tinta non si corregge).
+
+### 9.1 La decisione della verifica (passo 9b)
+
+Si confrontano due stampe misurate contro lo stesso obiettivo `g`: la prima (v0, senza curva) e quella corretta (vN, stampata con la curva del profilo). L'errore misurato della corretta è l'errore della catena corretta.
+
+**Estremi invariati** (criterio 2 della pagina Notion 06). Con `span = m_paper,0 − m_Dmax,0` della prima stampa (col segno di §3.4):
+
+```
+Δ_Dmax  = (m_Dmax,N  − m_Dmax,0)  / span        positivo = blu più chiaro
+Δ_paper = (m_paper,N − m_paper,0) / span
+estremi ok  ⇔  |Δ_Dmax| ≤ τ  e  |Δ_paper| ≤ τ,     τ = max(0,03; 3σ)
+```
+
+`σ` è il maggiore dei due rumori di misura (§5.4). 0,03 della scala corrisponde a circa un gradino di una scala a 31: valore **provvisorio**, tarato sul laboratorio virtuale (scenario `lamp-drift`, dose × 0,85: Δ_Dmax = +0,17). Il confronto è alla pari solo se le due stampe sono scansionate nella stessa sessione: per questo `verify --rescan-v0` misura la riscansione della prima stampa fatta insieme alla corretta.
+
+**Esito**, nell'ordine:
+
+1. `recheck-exposure` se gli estremi sono cambiati, o se la scala corretta ha un plateau al blu o alla carta: è cambiata la catena, e una nuova curva correggerebbe un problema che non è della curva. Diagnosi `EXTREMES_CHANGED`.
+2. `accepted` se la scala corretta rispetta le soglie di §9 (`ACCEPT_REAL`: MAE ≤ 0,02, E_max ≤ 0,05, separabili ≥ 90 %) e non ha plateau.
+3. altrimenti `refine` (§8). Se già `max|e_i| < 3σ` si aggiunge `NOISE_LIMITED`: il residuo non si distingue dal rumore, prima di raffinare si ripete la scansione o si controlla la stesura.
+
+In più `NOT_IMPROVED` se `MAE_N ≥ MAE_0`: la curva non corrisponde più alla catena.
+
+I criteri 3 (la foto corretta è migliore, giudizio dell'utente) e 4 (diario completo) li controlla `promote`, che porta il profilo ad `accepted` solo con una verifica `accepted` **dello stesso profilo e della stessa curva** (id del profilo e hash dei valori di `c_tot`, che non cambia con lo stato; la si cerca in tutti gli esperimenti), l'opzione `--photo-ok` e tutti i campi della catena compilati.
+
+### 9.2 Cambio carta
+
+Si stampa la pellicola corretta che si ha già (foglio vN) sulla carta nuova, dopo aver rifatto il tempo base con quella carta (§4). La normalizzazione di §3.4 usa carta e blu pieno della stessa stampa, quindi un Dmax diverso si assorbe da solo: conta la **forma** della risposta.
+
+```
+keep             ⇔  la scala sulla carta nuova rispetta le soglie di §9 e non ha plateau
+new-calibration  altrimenti
+Δ_Dmax,carta = (m_Dmax,nuova − m_Dmax,vecchia) / span_vecchia     solo informativo
+```
+
+Con `keep` il tool scrive un profilo derivato in bozza: `lut` = identità, `lut_composed` = la curva del profilo di partenza, `parent` = profilo di partenza, `chain.paper` = carta nuova e `chain.exposure_s` = il tempo base trovato con quella carta (`--exposure-s`; senza, resta da compilare). Ogni profilo dichiara la sua catena (CLAUDE.md). La prova stessa è la verifica della curva sulla carta nuova: `promote` la accetta come prova per il profilo derivato, mai la verifica del profilo di partenza sulla carta vecchia. Carta e tempo sono del profilo derivato; gli altri campi della catena vengono dal diario. Nel laboratorio virtuale: carta B con Dmax più chiaro e stessa forma (`paper-b`) → `keep`, MAE 0,018; carta B più morbida (`paper-b-soft`) → `new-calibration`, MAE 0,11.
 
 ---
 

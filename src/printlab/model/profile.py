@@ -1,5 +1,6 @@
 """Calibration profile, schema ``printlab.profile/1`` (PLAN §5.3)."""
 
+import hashlib
 from datetime import datetime
 from enum import StrEnum
 from typing import Final, Literal, Self
@@ -170,6 +171,12 @@ class Profile(PrintlabModel):
     def correction(self) -> Lut:
         """The curve to apply to a positive: the composed one for refined profiles (MATH §8)."""
         return (self.lut_composed or self.lut).to_lut()
+
+    def curve_sha256(self) -> str:
+        """Hash of the curve a negative receives: unchanged when only the status changes, so a
+        verification stays tied to the curve that was printed (ADR-002)."""
+        values = np.ascontiguousarray(self.correction().values, dtype="<f8")
+        return hashlib.sha256(values.tobytes()).hexdigest()
 
     def _wedge_labels(self) -> tuple[Literal["A", "B"] | None, ...]:
         return ("A", "B") if self.wedge.dual else (None,)

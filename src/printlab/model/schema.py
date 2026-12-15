@@ -9,6 +9,7 @@ from printlab.model.layout import SheetLayout
 from printlab.model.measurement import SheetMeasurements
 from printlab.model.negative import NegativeManifest
 from printlab.model.profile import Profile
+from printlab.model.verify import PaperCheckResult, VerifyResult
 
 SCHEMAS: dict[str, type[PrintlabModel]] = {
     "profile": Profile,
@@ -16,6 +17,8 @@ SCHEMAS: dict[str, type[PrintlabModel]] = {
     "experiment": ExperimentManifest,
     "measurements": SheetMeasurements,
     "negative": NegativeManifest,
+    "verify": VerifyResult,
+    "papercheck": PaperCheckResult,
 }
 
 

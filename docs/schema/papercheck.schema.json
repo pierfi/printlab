@@ -1,0 +1,290 @@
+{
+  "$defs": {
+    "CriterionData": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Code",
+          "type": "string"
+        },
+        "message_it": {
+          "title": "Message It",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "ok",
+        "message_it"
+      ],
+      "title": "CriterionData",
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Code",
+          "type": "string"
+        },
+        "message_it": {
+          "title": "Message It",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message_it"
+      ],
+      "title": "Diagnostic",
+      "type": "object"
+    },
+    "Quality": {
+      "additionalProperties": false,
+      "description": "A measured wedge against the target (MATH §9).",
+      "properties": {
+        "emax": {
+          "minimum": 0,
+          "title": "Emax",
+          "type": "number"
+        },
+        "intervals": {
+          "minimum": 1,
+          "title": "Intervals",
+          "type": "integer"
+        },
+        "mae": {
+          "minimum": 0,
+          "title": "Mae",
+          "type": "number"
+        },
+        "rms": {
+          "minimum": 0,
+          "title": "Rms",
+          "type": "number"
+        },
+        "separable": {
+          "minimum": 0,
+          "title": "Separable",
+          "type": "integer"
+        },
+        "sigma": {
+          "minimum": 0,
+          "title": "Sigma",
+          "type": "number"
+        },
+        "uniformity_cv": {
+          "title": "Uniformity Cv",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mae",
+        "emax",
+        "rms",
+        "separable",
+        "intervals",
+        "uniformity_cv",
+        "sigma"
+      ],
+      "title": "Quality",
+      "type": "object"
+    },
+    "Side": {
+      "additionalProperties": false,
+      "description": "One print of the comparison: which measurements, from which scan.",
+      "properties": {
+        "m_dmax": {
+          "title": "M Dmax",
+          "type": "number"
+        },
+        "m_paper": {
+          "title": "M Paper",
+          "type": "number"
+        },
+        "measurements": {
+          "title": "Measurements",
+          "type": "string"
+        },
+        "measurements_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Measurements Sha256",
+          "type": "string"
+        },
+        "quality": {
+          "$ref": "#/$defs/Quality"
+        },
+        "scan_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Scan Sha256",
+          "type": "string"
+        },
+        "sheet": {
+          "pattern": "^v[0-9]$",
+          "title": "Sheet",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sheet",
+        "measurements",
+        "measurements_sha256",
+        "scan_sha256",
+        "m_dmax",
+        "m_paper",
+        "quality"
+      ],
+      "title": "Side",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/TargetKind",
+          "default": "linear"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Params",
+          "type": "object"
+        }
+      },
+      "title": "Target",
+      "type": "object"
+    },
+    "TargetKind": {
+      "enum": [
+        "linear",
+        "gamma",
+        "range"
+      ],
+      "title": "TargetKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "created": {
+      "format": "date-time",
+      "title": "Created",
+      "type": "string"
+    },
+    "criteria": {
+      "items": {
+        "$ref": "#/$defs/CriterionData"
+      },
+      "title": "Criteria",
+      "type": "array"
+    },
+    "curve_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Curve Sha256",
+      "type": "string"
+    },
+    "derived_profile": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Derived Profile"
+    },
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "title": "Diagnostics",
+      "type": "array"
+    },
+    "dmax_change": {
+      "title": "Dmax Change",
+      "type": "number"
+    },
+    "experiment_id": {
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "keep",
+        "new-calibration"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "paper": {
+      "minLength": 1,
+      "title": "Paper",
+      "type": "string"
+    },
+    "print": {
+      "$ref": "#/$defs/Side"
+    },
+    "profile_id": {
+      "title": "Profile Id",
+      "type": "string"
+    },
+    "reference": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Side"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schema": {
+      "const": "printlab.papercheck/1",
+      "default": "printlab.papercheck/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/Target"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "created",
+    "tool_version",
+    "experiment_id",
+    "paper",
+    "profile_id",
+    "curve_sha256",
+    "target",
+    "print",
+    "dmax_change",
+    "criteria",
+    "outcome"
+  ],
+  "title": "PaperCheckResult",
+  "type": "object"
+}

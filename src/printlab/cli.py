@@ -565,6 +565,194 @@ def fit(
         typer.echo(f"{label} [{d.code}]: {d.message_it}")
 
 
+def _echo_diagnostics(diagnostics: list) -> None:  # type: ignore[type-arg]
+    for d in diagnostics:
+        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
+        typer.echo(f"{label} [{d.code}]: {d.message_it}")
+
+
+OUTCOME_IT = {
+    "accepted": "VERIFICA SUPERATA",
+    "refine": "DA RAFFINARE",
+    "recheck-exposure": "RICONTROLLA L'ESPOSIZIONE",
+    "keep": "LA CURVA REGGE",
+    "new-calibration": "SERVE UNA CALIBRAZIONE NUOVA",
+}
+NEXT_STEP_IT = {
+    "accepted": "Guarda la foto di prova corretta; se ti convince: printlab promote {profile} "
+    "--photo-ok",
+    "refine": "printlab refine {exp} --sheet {sheet}, poi printlab sheet {exp} --profile "
+    "<nuovo profilo>",
+    "recheck-exposure": "Rifai il tempo base (passo 3) e controlla lampada, distanza, carta, "
+    "chimica; la curva non va toccata.",
+}
+
+
+@app.command()
+def verify(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio corretto da verificare (v1, v2...).")
+    ] = "v1",
+    rescan_v0: Annotated[
+        Path | None,
+        typer.Option(
+            help="Riscansione della stampa v0 fatta insieme a quella corretta (visita 4): "
+            "confronto alla pari."
+        ),
+    ] = None,
+    dpi: Annotated[
+        float | None, typer.Option(help="Risoluzione della riscansione, se non la dichiara.")
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà una verifica già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 9b: confronta la stampa corretta con la prima e decide: accettare, raffinare o
+    ricontrollare l'esposizione."""
+    from printlab.verification import verify_experiment
+
+    folder = _experiment(experiment_id, root)
+    try:
+        out = verify_experiment(
+            folder, version=sheet_version, rescan_v0=rescan_v0, dpi=dpi, force=force
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    r = out.result
+    typer.echo(f"Esito: {OUTCOME_IT[r.outcome]} ({r.outcome})")
+    for c in r.criteria:
+        typer.echo(f"  [{'ok' if c.ok else 'no'}] {c.message_it}")
+    _echo_diagnostics(r.diagnostics)
+    typer.echo(f"Report: {out.report_path}")
+    typer.echo(
+        "Prossimo passo: "
+        + NEXT_STEP_IT[r.outcome].format(
+            profile=r.profile_id, exp=experiment_id, sheet=sheet_version
+        )
+    )
+
+
+@app.command()
+def refine(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio corretto misurato (v1, v2...).")
+    ] = "v1",
+    force: Annotated[
+        bool,
+        typer.Option(help="Raffina anche se l'errore è già nel rumore, o rifà il profilo."),
+    ] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 9b: correzione composta (MATH §8) dalla misura di un foglio corretto."""
+    from printlab.verification import refine_profile
+
+    folder = _experiment(experiment_id, root)
+    try:
+        out = refine_profile(folder, version=sheet_version, force=force)
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    f = out.fit
+    typer.echo(f"Profilo raffinato (bozza): {out.profile_path}")
+    typer.echo(
+        f"  {out.profile.id} = {out.parent.profile.id} composto con la nuova correzione; errore "
+        f"della stampa corretta {f.measured.mae:.3f} (medio), {f.measured.emax:.3f} (massimo)"
+    )
+    typer.echo(f"Report: {out.report_path}")
+    typer.echo(f"Prossimo passo: printlab sheet {experiment_id} --profile {out.profile.id}")
+
+
+class StatusChoice(StrEnum):
+    candidate = "candidate"
+    accepted = "accepted"
+    retired = "retired"
+
+
+@app.command()
+def promote(
+    profile: Annotated[str, typer.Argument(help="Id (es. cal-01-v0) o percorso del profilo.")],
+    to: Annotated[StatusChoice, typer.Option(help="Stato da raggiungere.")] = StatusChoice.accepted,
+    photo_ok: Annotated[
+        bool,
+        typer.Option(
+            help="Hai guardato la foto di prova corretta: luci e ombre hanno dettaglio dove la "
+            "foto non corretta lo perdeva."
+        ),
+    ] = False,
+    root: RootOption = None,
+) -> None:
+    """Passo 9b: cambia lo stato del profilo. 'accepted' vuole una verifica superata, il tuo
+    giudizio sulla foto (--photo-ok) e il diario completo."""
+    from printlab.model.profile import ProfileStatus
+    from printlab.verification import promote_profile
+
+    try:
+        out = promote_profile(
+            profile,
+            experiments=experiments_root(root),
+            status=ProfileStatus(to.value),
+            photo_ok=photo_ok,
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"{profile}: {out.previous.value} → {out.status.value} ({out.profile_path})")
+    if out.evidence is not None:
+        typer.echo(f"  verifica: {out.evidence}")
+
+
+@app.command("check-paper")
+def check_paper_cmd(
+    experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],
+    scan: Annotated[
+        Path, typer.Argument(help="Scansione della pellicola corretta stampata sulla carta nuova.")
+    ],
+    paper: Annotated[str, typer.Option(help="Nome della carta nuova, es. 'Fabriano Artistico'.")],
+    sheet_version: Annotated[
+        str, typer.Option("--sheet", help="Foglio corretto stampato sulla carta nuova.")
+    ] = "v1",
+    exposure_s: Annotated[
+        float | None,
+        typer.Option(
+            "--exposure-s", min=0.1, help="Tempo base trovato con la carta nuova, in secondi."
+        ),
+    ] = None,
+    dpi: Annotated[
+        float | None, typer.Option(help="Risoluzione della scansione, se non la dichiara.")
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà una prova già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """E se cambio carta? La curva regge se la scala corretta, stampata sulla carta nuova, sale
+    ancora regolare; altrimenti serve una calibrazione nuova."""
+    from printlab.verification import check_paper_experiment
+
+    folder = _experiment(experiment_id, root)
+    try:
+        out = check_paper_experiment(
+            folder,
+            scan,
+            paper=paper,
+            sheet=sheet_version,
+            exposure_s=exposure_s,
+            dpi=dpi,
+            force=force,
+        )
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    r = out.result
+    typer.echo(f"Esito: {OUTCOME_IT[r.outcome]} ({r.outcome})")
+    for c in r.criteria:
+        typer.echo(f"  [{'ok' if c.ok else 'no'}] {c.message_it}")
+    _echo_diagnostics(r.diagnostics)
+    if out.derived is not None:
+        typer.echo(f"Profilo per la carta nuova (bozza): {out.derived}")
+    typer.echo(f"Report: {out.report_path}")
+
+
 @app.command("sample-photo")
 def sample_photo_cmd(
     out: Annotated[Path, typer.Argument(help="File TIFF da scrivere (RGB, 16 bit).")],

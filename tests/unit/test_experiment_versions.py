@@ -90,3 +90,19 @@ def test_only_sheet_ids_are_safe_in_a_mirror(marker_id: int) -> None:
     mirrored = _decoded(np.ascontiguousarray(img[:, ::-1]))
     assert (mirrored != []) == (marker_id in MIRROR_SYMMETRIC_IDS)
     assert not set(mirrored) & set(SHEET_MARKER_IDS)
+
+
+def test_detect_markers_keeps_only_the_requested_ids() -> None:
+    """Two prints in one scan, plus a code that is not a sheet marker (47, symmetric)."""
+    from printlab.measure.detect import detect_markers
+    from printlab.targets.markers import SHEET_MARKER_IDS, marker_image
+
+    ids = [0, 1, 2, 3, 4, 5, 6, 7, 47]
+    side, pad = 90, 45
+    img = np.ones((side + 2 * pad, len(ids) * (side + pad) + pad), dtype=np.float32)
+    for k, i in enumerate(ids):
+        x = pad + k * (side + pad)
+        img[pad : pad + side, x : x + side] = marker_image(i, side)
+    assert set(detect_markers(img, 360, SHEET_MARKER_IDS)) == set(range(8))
+    assert set(detect_markers(img, 360, (4, 5, 6, 7))) == {4, 5, 6, 7}
+    assert set(detect_markers(img, 360)) == {0, 1, 2, 3}

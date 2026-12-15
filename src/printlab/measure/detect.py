@@ -57,10 +57,10 @@ def detect_markers(
     order: top-left, top-right, bottom-right, bottom-left of the marker as designed."""
     corners, ids_raw, _ = _detector().detectMarkers(preprocess(gray, dpi))
     found: dict[int, NDArray[np.float64]] = {}
-    ids = cast(Any, ids_raw)  # None when nothing is found, despite the stubs
-    if ids is None:
+    raw = cast(Any, ids_raw)  # None when nothing is found, despite the stubs
+    if raw is None:
         return found
-    for c, i in zip(corners, np.asarray(ids).ravel().tolist(), strict=True):
+    for c, i in zip(corners, np.asarray(raw).ravel().tolist(), strict=True):
         if i in ids and i not in found:
             found[int(i)] = np.asarray(c, dtype=np.float64).reshape(4, 2)
     return found
