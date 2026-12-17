@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print Lab · 01 · Leggere un ritratto</title>
+<style>
+:root{--ink:#112f48;--muted:#486278;--line:#c8d4d7;--blue:#104d7c;--navy:#0a2e51;--paper:#f9f8f3;--ok:#006457;--hot:#9f3c1d;--ice:#e7f0f3;--white:#fffefa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:16px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+main,.inner{width:min(100% - 44px,960px);margin:auto}
+header{background:var(--navy);color:white;padding:25px 0 30px}
+header .line{height:9px;width:100px;background:linear-gradient(to right,#456998,ivory);mask:repeating-linear-gradient(to right,#000 0 8px,transparent 8px 10px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.12;letter-spacing:-.03em}
+h1{font-size:clamp(34px,5.3vw,54px);margin:17px 0 10px}
+h2{font-size:clamp(29px,4vw,36px);margin:8px 0 12px}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:7px 0 13px;max-width:83ch}
+header p{color:#d7e8f5;max-width:74ch;margin:0}
+small,.small{font-size:14px;color:var(--muted)}
+.kicker{font-size:11.5px;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:var(--blue)}
+header .kicker{color:#c8ddec}
+section{padding:27px 0 31px;border-bottom:1px solid var(--line)}
+figure{margin:0;min-width:0}
+figcaption{display:flex;justify-content:space-between;align-items:baseline;color:var(--muted);gap:8px;font-size:13px;margin:0 0 7px}
+figcaption b{font-size:15px;color:var(--navy)}
+button,select{font:inherit;font-weight:650;color:var(--ink);background:var(--white);cursor:pointer;border:1px solid #9bb1bd;border-radius:5px;padding:8px 12px;min-height:44px}
+button:hover,select:hover{border-color:var(--blue)}
+button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #c67536;outline-offset:3px}
+button[aria-pressed=true]{color:white;background:var(--navy);border-color:var(--navy)}
+button[disabled]{opacity:.5;cursor:default}
+.opts{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 16px;flex-wrap:wrap}
+select{max-width:100%;min-width:0}
+.opts label{font-size:15px;font-weight:bold}
+.gallery,.metrics,.thirds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+canvas{display:block;width:100%;height:auto;max-height:490px;cursor:crosshair;outline:1px solid #11385622;touch-action:manipulation}
+.frame{width:100%;display:flex;justify-content:center;align-items:center;background:#f2f0e9}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0;align-items:center}
+.controls button{font-size:14px;min-width:93px}
+.push{margin-left:auto}
+.metrics{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;margin-top:12px}
+.metrics div,.vals div{border-left:2px solid #a9c1cd;padding:0 10px}
+.metrics span,.vals span{display:block;color:var(--muted);font-size:13px;font-weight:550}
+.metrics strong,.vals strong{display:block;color:var(--blue);font:normal clamp(23px,3vw,30px)/1.2 Georgia,serif;font-variant-numeric:tabular-nums;margin:4px 0 0}
+.note{padding:16px 19px;background:var(--ice);border-left:4px solid var(--blue);margin:17px 0 0}
+.note p:last-child{margin-bottom:0}
+.good{background:#e2efe9;border-color:var(--ok)}
+.warn{background:#f8e9df;border-color:var(--hot)}
+.tag{font:600 14px ui-monospace,monospace;color:var(--blue)}
+.good .tag{color:var(--ok)}.warn .tag{color:var(--hot)}
+.slider{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:14px;margin:16px 0}
+.slider label{font-weight:bold;font-size:16px}
+input{width:100%;min-width:0;accent-color:var(--blue);cursor:pointer}
+.strip{display:grid;grid-template-columns:128px 1fr;align-items:center;gap:10px;margin:9px 0}
+.strip>span{font-size:14px;font-weight:bold}
+.steps{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:1px}
+.steps button{border:0;padding:0;min-height:37px;min-width:0;border-radius:0;position:relative}
+.steps button.current:after{content:"";position:absolute;inset:-3px -1px;border:2px solid #b64215;box-shadow:0 0 0 1px white, inset 0 0 0 1px white;z-index:1}
+.vals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:22px 0 12px}
+.vals strong{font-size:24px}
+summary{font-size:16px;font-weight:650;color:var(--navy);cursor:pointer;padding:14px 0}
+details{border-top:1px solid var(--line);margin:12px 0 0}
+details+details{margin-top:0}
+details p{font-size:15px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;line-height:1.35}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:11px 8px}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--muted)}
+tr.highlight{background:#dcece8;color:var(--ok);font-weight:bold}
+code{overflow-wrap:anywhere;font:0.91em ui-monospace,"DejaVu Sans Mono",monospace}
+pre{background:var(--navy);color:#fff8df;padding:14px;font-size:14px;overflow-x:auto;border-radius:4px;line-height:1.7}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}
+footer{padding:25px 0 38px}
+[hidden]{display:none!important}
+ol{padding-left:23px}
+li{padding:4px 0}
+#toggle{display:none}
+#action{font-weight:550}
+#scenario2{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}
+#scenario2 button{font-size:14px}
+.solo{display:flex;align-items:baseline;gap:10px;justify-content:space-between;flex-wrap:wrap}
+@media(max-width:675px){
+ main,.inner{width:calc(100% - 32px)}
+ body{font-size:15px}
+ header{padding:19px 0 23px}
+ .line{max-width:65px}
+ section{padding:21px 0}
+ .gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .gallery figure:nth-child(1){display:none}
+ .gallery.positive figure:nth-child(1){display:block}
+ .gallery.positive figure:nth-child(2){display:none}
+ #toggle{display:block;width:100%;margin-top:0}
+ .controls{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 8px}
+ .controls button{padding:6px 3px;min-width:0}
+ .controls button.push{grid-column:1 / -1;margin:0}
+ .controls.single{display:block}
+ .controls.single button{width:100%}
+ .metrics{gap:4px}.metrics div,.vals div{padding:0 6px}
+ .metrics span,.vals span{font-size:12px}
+ .metrics strong,.vals strong{font-size:21px}
+ .vals{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:15px}
+ .strip{grid-template-columns:1fr;gap:7px}
+ .strip>span{font-size:13px}.steps button{min-height:32px}
+ .slider{gap:9px}.slider button{padding:7px 10px}
+ .slider label{font-size:14px}
+ table{font-size:13px}th{font-size:12px}td,th{padding:10px 4px}
+ .opts{gap:6px}.opts select{width:100%;font-size:16px;padding:10px 7px}
+ .note{padding:13px}
+ figcaption{font-size:12px}figcaption b{font-size:14px}
+ .small,small{font-size:13px}
+ #scenario2{display:grid;grid-template-columns:1fr 1fr}
+ #scenario2 button{font-size:13px;padding:6px}
+ pre{font-size:13px}
+}
+@media print{body{background:white;color:black}header{background:white;color:var(--navy)}header p,header .kicker{color:var(--muted)}.controls,.slider button,#toggle,#scenario2{display:none}section{break-inside:avoid}main,.inner{width:100%}}
+</style>
+</head>
+<body>
+<header><div class="inner">
+<div class="top"><span class="kicker">Print Lab &nbsp; / &nbsp; Lezione 01</span><div class="line"></div></div>
+<h1>Leggere un ritratto</h1>
+<p id="intro">Parti dalla guancia, poi guarda il colletto e la giacca. Dove vedi più dettaglio dopo la correzione? Confronta la tua impressione con le misure.</p>
+</div></header>
+<noscript>Apri questo file in un browser con JavaScript attivo per esplorare le misure. Funziona anche senza rete.</noscript>
+<main>
+<section>
+<div class="opts"><label for="scenario">Stampa a contatto simulata</label>
+<select id="scenario"><option value="stabile">1 · Stessa catena</option><option value="mezzitoni">2 · Mezzitoni più scuri</option><option value="raffinata">3 · Dopo il raffinamento</option><option value="lampada">4 · Dose UV ridotta del 15%</option></select></div>
+<div class="gallery" id="gallery">
+<figure><figcaption><b>Positivo</b><span>file</span></figcaption><div class="frame"><canvas id="pmap" tabindex="0" aria-label="Positivo in scala di grigi. Usa le frecce per esplorare la fotografia."></canvas></div></figure>
+<figure><figcaption><b>Prima stampa</b><span>v0</span></figcaption><div class="frame"><canvas id="m0" tabindex="0" aria-label="Prima stampa simulata. Usa le frecce per spostare il punto."></canvas></div></figure>
+<figure><figcaption><b>Con curva</b><span id="vname">v1</span></figcaption><div class="frame"><canvas id="m1" tabindex="0" aria-label="Stampa corretta simulata. Usa le frecce per spostare il punto."></canvas></div></figure>
+</div>
+<div class="controls" id="places"><button id="cheek">Guancia</button><button id="collar">Colletto</button><button id="jacket">Giacca</button><button class="push" id="marker">Nascondi punto</button></div>
+<button id="toggle">Vedi il positivo a sinistra</button>
+<p class="small">Tocca una zona dell’immagine o usa le frecce. Il cerchio indica lo stesso punto su ogni versione. I blu sono indicativi.</p>
+<div class="metrics" id="local"></div>
+<p id="read" aria-live="polite"></p>
+<div id="contrast" class="note" hidden>
+<h3>Una piega nella coperta</h3>
+<p>Avvicina lo sguardo al bordo inferiore. Confronta la stoffa chiara con la piega accanto. Se i due toni si avvicinano troppo, la piega si vede meno.</p>
+<div class="controls"><button id="fabric">A · Stoffa chiara</button><button id="fold">B · Piega</button></div>
+<table><thead><tr><th>Campione</th><th>Positivo</th><th>v0</th><th id="compareVersion">v1</th></tr></thead><tbody id="paired"></tbody></table>
+<p id="interpret"></p>
+<p class="small">I due punti restano fissi mentre esplori il resto dell’immagine. Le distanze sono differenze di tono nelle mappe a schermo, con i riferimenti di v0. Il loro valore dipende anche dalla risoluzione e dalla sfocatura simulate.</p>
+</div>
+<details><summary>Da dove vengono i valori del ritratto?</summary>
+<p>La prima colonna di numeri è il positivo in scala di grigi. In ciascuna colonna, i valori vicini a 0 sono scuri e quelli vicini a 1 sono chiari. Le altre due sono letture del canale rosso di scansioni virtuali. Uso i quattro marcatori di Print Lab per allineare le immagini. Normalizzo entrambe le letture con il blu e il bianco di v0 per rendere visibili anche i cambiamenti del blu pieno.</p>
+<p>Il punto mostra la mediana di una piccola zona, fino a 7 × 7 pixel. Queste mappe didattiche sono arrotondate a 8 bit. Un bordo netto, la grana o un lieve disallineamento possono far oscillare la lettura. Print Lab calcola il profilo dalle letture a 16 bit dei gradini noti. La fotografia serve al tuo giudizio visivo.</p>
+<p id="credit"></p></details>
+</section>
+<section>
+<div class="kicker">02 &nbsp; / &nbsp; Dalla fotografia alla misura</div>
+<h2>Quale grigio vuoi ottenere?</h2>
+<p>La scala contiene 21 campioni, dal blu più scuro della stampa, 0, al bianco della carta, 1. Fra un estremo e l’altro ci sono 20 intervalli. Toccando il ritratto selezioni il gradino più vicino al valore del positivo.</p>
+<div class="slider"><label for="step">Gradino <span id="idx"></span></label><button id="minus" aria-label="Gradino precedente">−</button><input id="step" type="range" min="0" max="20" value="12"><button id="plus" aria-label="Gradino successivo">+</button></div>
+<div id="bars"></div>
+<div class="vals" id="stats"></div>
+<div class="note"><h3 id="stepHeading"></h3><p id="stepText"></p><p id="fileText"></p></div>
+<details><summary>Perché il positivo e il negativo cambiano in versi opposti?</summary>
+<p>Immagina che il viso sulla carta sia troppo chiaro. Deve arrivare più luce UV. A parità di stampa, in quella zona serve meno inchiostro sulla pellicola. Print Lab abbassa il valore del positivo e poi lo inverte. Nel TIFF il valore sale, il negativo si schiarisce e la stampa diventa più blu.</p>
+<p>La curva stima quale grigio inserire per ottenere il risultato desiderato. Il valore nel file del negativo è <b>1 − c(p)</b>. I numeri indicano codici digitali. Un codice di 0,60 non garantisce il passaggio del 60% degli UV. La curva si misura proprio perché ogni combinazione di materiali risponde in modo diverso.</p>
+<p>Print Lab rende anche il negativo speculare, così appoggiando il lato dell’inchiostro contro la carta l’immagine torna dritta. Il file con <code>MIRRORED</code> si stampa una sola volta così com’è.</p>
+</details>
+</section>
+<section>
+<div class="kicker">03 &nbsp; / &nbsp; Decidere il prossimo passo</div>
+<h2>Ti fideresti della curva?</h2>
+<p>Confronta le condizioni sotto. Il primo foglio è sempre lo stesso. Ogni pulsante cambia anche la stampa visibile in alto.</p>
+<div id="scenario2"></div>
+<table><thead><tr><th>Scala</th><th>Errore medio</th><th>Massimo</th><th>Intervalli</th></tr></thead><tbody id="results"></tbody></table>
+<div id="verdict" class="note" role="status"></div>
+<p class="small">L’errore medio assoluto, o MAE, è la media delle distanze dei 21 gradini dall’obiettivo. La colonna Massimo mostra la distanza peggiore. Le soglie provvisorie sono 0,02 per la media, 0,05 per il massimo e almeno 18 intervalli su 20. Si controllano anche i tratti piatti e la stabilità del blu pieno e del bianco.</p>
+<details><summary>Perché il controllo della lampada usa i valori grezzi?</summary>
+<p>Se il blu più scuro diventa più chiaro, la normalizzazione di ogni foglio lo riporta comunque a zero. Il cambiamento rischia di sfuggire. Per questo <code>verify</code> controlla anche le letture originali di <code>REF_DMAX</code> e <code>REF_PAPER</code>. La foto in alto usa un riferimento comune. Le scale e la tabella usano la normalizzazione propria di ogni foglio, come il report.</p>
+<p id="reference"></p></details>
+</section>
+<section>
+<div class="kicker">04 &nbsp; / &nbsp; Quando passerai alla carta</div>
+<h2>Prima il tempo, poi la curva</h2>
+<p>Il test a strisce cambia il tempo sotto la pellicola trasparente. La scala di calibrazione cambia la quantità d’inchiostro mantenendo il tempo fisso. Tenere separate queste due prove ti permette di capire quale variabile stai misurando.</p>
+<details><summary>Come leggere una prova a strisce con basetime</summary>
+<p>Questa è una seconda simulazione, indipendente dal ritratto. Il programma misura quanto la striscia diventa più scura della carta coperta. Qui il numero <i>d</i> cresce verso il blu. Sulla scala precedente <i>y</i> cresce verso il bianco.</p>
+<table><thead><tr><th>Minuti</th><th>Blu relativo d</th><th>Distanza dal massimo</th></tr></thead><tbody id="base"></tbody></table>
+<p id="timeExplain"></p>
+<p>Per la prova reale confronta a occhio le strisce lavate e asciutte, dopo le 24 ore previste nel progetto. Se l’ultima striscia continua a scurirsi, estendi la prova. Una foto del telefono può aiutarti qui. Per calcolare la curva occorre la scansione del foglio con le scale.</p></details>
+<details><summary>Come usare il tuo ritratto nel progetto</summary>
+<p>Comandi per Print Lab 0.2.0 dalla cartella del repository. Scegli un ID libero, conserva la foto originale e sostituisci i nomi dei file con i tuoi. I gruppi corrispondono a momenti diversi della prova.</p>
+<h3>1 · Prepara la prima pellicola</h3>
+<pre><code>uv sync
+uv run printlab init RIT-01</code></pre>
+<p>Compila la sezione <code>chain</code> del manifest in <code>~/printlab-data/experiments/RIT-01/</code> con le impostazioni note, compreso il formato concordato con il laboratorio.</p>
+<pre><code>uv run printlab sheet RIT-01 --photo ritratto.jpg
+uv run printlab labcard RIT-01 --kind print</code></pre>
+<p>Usa un positivo, con l’immagine dritta. Il laboratorio stampa il TIFF su trasparente al 100%, senza adattamenti, correzioni o ulteriori ribaltamenti. Controlla i righelli da 100 mm e conserva le impostazioni. Fai il test a strisce, annota il tempo scelto in secondi nel diario, poi esponi il foglio intero coprendo <code>REF_PAPER</code> con un cartoncino opaco agli UV.</p>
+<h3>2 · Misura la prima stampa</h3>
+<pre><code>uv run printlab labcard RIT-01 --kind scan
+uv run printlab measure RIT-01 scan-v0.tif</code></pre>
+<p>Chiedi TIFF RGB a 16 bit per canale, 600 dpi, non compresso, margini visibili e automatismi disattivati. In <code>06_profile_v0/overlay.png</code> i riquadri devono stare al centro delle caselle, con il riferimento del bianco nella zona coperta.</p>
+<pre><code>uv run printlab fit RIT-01</code></pre>
+<p>Apri <code>06_profile_v0/report.html</code>. Se la diagnosi indica un problema nell’esposizione o nella misura, risolvilo prima di ordinare la seconda pellicola.</p>
+<h3>3 · Verifica la curva</h3>
+<pre><code>uv run printlab sheet RIT-01 --profile rit-01-v0
+uv run printlab labcard RIT-01 --kind print --sheet v1
+uv run printlab labcard RIT-01 --kind scan --sheet v1</code></pre>
+<p>Il foglio v1 riprende la stessa foto. Fai stampare la pellicola con le stesse impostazioni, esponi con la stessa procedura e porta entrambe le stampe asciutte allo scanner. Chiedi due acquisizioni separate nella stessa sessione. Il file <code>v0-bis.tif</code> è una nuova scansione del primo foglio.</p>
+<pre><code>uv run printlab measure RIT-01 scan-v1.tif --sheet v1
+uv run printlab verify RIT-01 --rescan-v0 v0-bis.tif</code></pre>
+<p>Leggi <code>09_verify_v1/verify.html</code>. Se l’esito è <code>refine</code> e il segnale supera il rumore, usa <code>uv run printlab refine RIT-01</code>. Il profilo <code>rit-01-v1</code> genera il foglio v2, da stampare e verificare. Se l’esito è <code>recheck-exposure</code>, controlla prima il tempo e la catena.</p>
+<h3>4 · Usa il profilo controllato</h3>
+<p>Nel caso in cui v1 abbia superato il test con la prima curva, controlla il ritratto e completa il diario. Solo se la foto ti convince, confermalo e prepara un negativo per la stampa a contatto.</p>
+<pre><code>uv run printlab promote rit-01-v0 --photo-ok
+uv run printlab negative ritratto.jpg --profile rit-01-v0 --size-cm 13 18</code></pre>
+<p>Il profilo prende il nome dal foglio che ha generato la curva. Quindi <b>v0 genera il profilo v0 e il foglio v1 lo verifica</b>. Se hai raffinato e verificato v2, usa il profilo v1. Concorda anche i ppi finali e il formato con il laboratorio. Il comando usa 360 ppi, 16 bit e scala di grigi come valori iniziali. Senza <code>--crop</code> la foto entra intera nel riquadro di 13 × 18 cm.</p></details>
+</section>
+<footer class="small"><b id="version"></b>
+<p id="method"></p>
+<p><a href="https://github.com/pierfi/printlab/blob/b66b15f37b7a1eb6e56f992ce9299750354cf362/docs/lab-workflow.md">Flusso di laboratorio</a> · <a href="https://github.com/pierfi/printlab/blob/b66b15f37b7a1eb6e56f992ce9299750354cf362/docs/teoria/09-negativi.md">Negativi</a> · <a href="https://github.com/pierfi/printlab/blob/b66b15f37b7a1eb6e56f992ce9299750354cf362/docs/teoria/10-verifica-e-raffinamento.md">Verifica</a> · <a href="https://github.com/pierfi/printlab/blob/b66b15f37b7a1eb6e56f992ce9299750354cf362/docs/teoria/11-tempo-base.md">Tempo base</a> · <a href="https://www.alternativephotography.com/calibrating-negatives-cyanotype/">Lettura di Alberto Areta</a></p>
+<p>Funziona offline. Solo i collegamenti esterni richiedono la rete. Le prove sono didattiche. Nessuno dei profili simulati è destinato alla stampa reale.</p></footer>
+</main>
+<script>
+'use strict';
+const D=__MEASURES__;
+const $=id=>document.getElementById(id), W=D.width,H=D.height;
+const f=(x,n=3)=>Number(x).toFixed(n).replace('.',','), signed=x=>(x>=0?'+':'−')+f(Math.abs(x));
+const clamp=(v,high)=>Math.max(0,Math.min(v,high));
+const decode=enc=>Uint8Array.from(atob(enc),a=>a.charCodeAt(0));
+const pos=decode(D.original), first=decode(D.before.map);
+const swatch=x=>'rgb('+D.palette[clamp(Math.round(x*255),255)].join(',')+')';
+const scenarios={stabile:'Stessa catena',mezzitoni:'Mezzitoni scuri',raffinata:'Dopo refine',lampada:'Dose UV ridotta'};
+const lange=D.subject==='lange';
+const points=lange?{cheek:[560/1280,364/1664],collar:[576/1280,1622/1664],jacket:[393/1280,398/1664]}:D.default?{cheek:[314/512,247/600],collar:[310/512,381/600],jacket:[360/512,474/600]}:{};
+let x=Math.round(W/2),y=Math.round(H/2),active='',mark=true,caseKey='stabile',test,second;
+function renderMap(id,values,gray=false){
+ const el=$(id),ctx=el.getContext('2d');
+ el.width=W;el.height=H;
+ el.style.width='min(100%,'+(490*W/H)+'px)';
+ const im=ctx.createImageData(W,H);
+ for(let i=0;i<values.length;i++){
+  const p=values[i],b=4*i;
+  for(let k=0;k<3;k++)im.data[b+k]=gray?p:D.palette[p][k];
+  im.data[b+3]=255;
+ }
+ ctx.putImageData(im,0,0);
+ if(!mark)return;
+ const r=Math.max(4,Math.min(W,H)*.033);
+ ctx.beginPath();ctx.arc(x+.5,y+.5,r,0,2*Math.PI);
+ ctx.strokeStyle='#132437';ctx.lineWidth=r*.43;ctx.stroke();
+ ctx.strokeStyle='#fff9df';ctx.lineWidth=r*.21;ctx.stroke();
+}
+function median(values,x0=x,y0=y){
+ let a=[];
+ for(let j=Math.max(0,y0-3);j<=Math.min(H-1,y0+3);j++){
+  for(let i=Math.max(0,x0-3);i<=Math.min(W-1,x0+3);i++)a.push(values[j*W+i])
+ }
+ a.sort((a,b)=>a-b);return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/510;
+}
+const boxes=items=>items.map(([a,b])=>'<div><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
+function showPhoto(syncStep=true){
+ renderMap('pmap',pos,true);renderMap('m0',first);renderMap('m1',second);
+ const p=median(pos),a=median(first),b=median(second);
+ $('local').innerHTML=boxes([['Positivo',f(p)],['Prima · v0',f(a)],['Corretta · v'+test.ver,f(b)]]);
+ const diff=Math.abs(b-p)-Math.abs(a-p);
+ const msg=Math.abs(diff)<.009?'Qui la differenza di errore è piccola rispetto alla precisione della lettura locale.':diff<0?'In questa zona la stampa corretta è più vicina al tono del positivo.':'In questa zona la prima stampa è più vicina al tono del positivo. Controlla se il risultato peggiora anche sui gradini vicini.';
+ const advice=lange?({cheek:'Osserva la ruga e la zona più chiara della fronte. ', collar:'Guarda il passaggio dal bianco alla piega del tessuto in basso. ',jacket:'Controlla il margine fra la massa dei capelli e la tempia. '}[active]||''):active==='cheek'?'Segui il passaggio dalla guancia alla piega accanto al naso. ':active==='collar'?'Guarda se resta visibile la piega fra le parti più chiare della stoffa. ':active==='jacket'?'Cerca differenze fra la stoffa e i bordi della divisa. ':'';
+ $('read').textContent=advice+msg;
+ if(syncStep){
+  $('step').value=test.p.reduce((best,v,i)=>Math.abs(v-p)<Math.abs(test.p[best]-p)?i:best,0);
+  displayStep();
+ }
+ for(const id of Object.keys(points))$(id).setAttribute('aria-pressed',String(active===id));
+}
+function selectPoint(xx,yy,name=''){
+ x=clamp(Math.round(xx),W-1);y=clamp(Math.round(yy),H-1);active=name;
+ mark=true;$('marker').textContent='Nascondi punto';showPhoto()
+}
+for(const id of ['m0','m1','pmap']){
+ const map=$(id);
+ map.onclick=e=>{const r=map.getBoundingClientRect();selectPoint((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)};
+ map.onkeydown=e=>{
+  const delta={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!delta)return;
+  e.preventDefault();let k=e.shiftKey?10:1;selectPoint(x+delta[0]*k,y+delta[1]*k)
+ }
+}
+for(const [id,p] of Object.entries(points))$(id).onclick=()=>selectPoint(W*p[0],H*p[1],id);
+$('marker').onclick=()=>{mark=!mark;$('marker').textContent=mark?'Nascondi punto':'Mostra punto';showPhoto(false)};
+$('toggle').onclick=()=>{const p=$('gallery').classList.toggle('positive');$('toggle').textContent=p?'Vedi la prima stampa a sinistra':'Vedi il positivo a sinistra'};
+function displayStep(){
+ const i=Number($('step').value),p=test.p[i],a=D.before.y[i],b=test.y[i],c=test.c[i];
+ $('idx').textContent=String(i).padStart(2,'0');$('minus').disabled=i===0;$('plus').disabled=i===20;
+ document.querySelectorAll('.steps').forEach(row=>[...row.children].forEach((el,j)=>el.classList.toggle('current',j===i)));
+ $('stats').innerHTML=boxes([['Obiettivo p',f(p)],['Prima v0',f(a)],['Corretto c(p)',f(c)],['TIFF 1 − c(p)',f(1-c)],['Misura v'+test.ver,f(b)]]);
+ $('stepHeading').textContent='Gradino '+i+' · '+(Math.abs(a-p)<.001?'già vicino all’obiettivo':a>p?'troppo chiaro sulla prima stampa':'troppo scuro sulla prima stampa');
+ const distance=v=>Math.abs(v-p)<.001?'meno di 0,001':f(Math.abs(v-p));
+ $('stepText').textContent='La prima lettura dista '+distance(a)+' dall’obiettivo. Con la curva lo scarto è di '+distance(b)+'. '+(caseKey==='lampada'?'Le scale normalizzate nascondono la perdita di blu pieno. Controlla i riferimenti.':Math.abs(b-p)<.001?'La tabella arrotonda a tre decimali.':'Controlla anche gli altri gradini prima di decidere.');
+ $('fileText').textContent=Math.abs(c-p)<.0005?'Qui il negativo ha già il valore richiesto. Per il bianco controlla anche la capacità dell’inchiostro di bloccare gli UV.':'Il positivo passa da '+f(p)+' a '+f(c)+'. Il negativo passa da '+f(1-p)+' a '+f(1-c)+'. '+(c<p?'Il negativo più chiaro lascia passare più UV e la carta diventa più blu.':'Il negativo più scuro blocca più UV e protegge il bianco.');
+}
+function drawSteps(){
+ $('bars').replaceChildren();
+ for(const [name,v] of [['Obiettivo',test.p],['Prima · v0',D.before.y],['Corretta · v'+test.ver,test.y]]){
+  const row=document.createElement('div');row.className='strip';
+  const label=document.createElement('span');label.textContent=name;row.append(label);
+  const stack=document.createElement('div');stack.className='steps';row.append(stack);
+  v.forEach((value,i)=>{const a=document.createElement('button');a.style.background=swatch(value);a.setAttribute('aria-label',name+' · gradino '+i+' · '+f(value));a.title=a.getAttribute('aria-label');a.tabIndex=-1;a.onclick=()=>{$('step').value=i;displayStep()};stack.append(a)});
+  $('bars').append(row)
+ }
+}
+$('step').oninput=displayStep;
+$('minus').onclick=()=>{$('step').stepDown();displayStep()};$('plus').onclick=()=>{$('step').stepUp();displayStep()};
+function row(name,q){return '<tr><td>'+name+'</td><td>'+f(q.mae,5)+'</td><td>'+f(q.emax,5)+'</td><td>'+q.separable+'/'+q.intervals+'</td></tr>'}
+const pair=[[576,1622],[710,1590]].map(([u,v])=>[Math.round(W*u/1280),Math.round(H*v/1664)]);
+function compareFabric(){
+ const v=pair.map(([xx,yy])=>[pos,first,second].map(m=>median(m,xx,yy)));
+ const diff=v[0].map((a,i)=>Math.abs(a-v[1][i]));
+ $('compareVersion').textContent='v'+test.ver;
+ $('paired').innerHTML=[...v,diff].map((a,i)=>'<tr><td>'+['A · Chiaro','B · Piega','Distanza'][i]+'</td>'+a.map(z=>'<td>'+f(z)+'</td>').join('')+'</tr>').join('');
+ const gap=Math.abs(diff[0]-diff[2])-Math.abs(diff[0]-diff[1]);
+ $('interpret').textContent=(Math.abs(gap)<.005?'Le due prove sono simili.':gap<0?'Il foglio corretto riproduce meglio la distanza fra i due toni.':'Il foglio iniziale riproduce meglio la distanza fra i due toni.')+' Cambia scenario e confronta questo singolo dettaglio con il giudizio sui 21 gradini.';
+}
+function change(name){
+ caseKey=name;$('scenario').value=name;test=D.cases[name];second=decode(test.map);$('vname').textContent='v'+test.ver;
+ [...$('scenario2').children].forEach(el=>el.setAttribute('aria-pressed',String(el.value===name)));
+ drawSteps();showPhoto(false);displayStep();if(lange)compareFabric();
+ $('results').innerHTML=row('Prima · v0',D.before.q)+(name==='raffinata'?row('Prima curva · v1',D.cases.mezzitoni.q):'')+row('Corretta · v'+test.ver,test.q);
+ const texts={
+  stabile:['La scala ha superato la verifica','La catena è rimasta stabile. Controlla che la curva abbia conservato le pieghe del colletto e le sfumature del viso. La verifica numerica e l’accettazione del profilo sono due decisioni distinte.'],
+  mezzitoni:['Confronta gli estremi prima di raffinare','Ho cambiato la risposta nei mezzitoni lasciando stabili gli estremi. La curva ha ridotto l’errore ma non abbastanza. Il profilo v1 combina la correzione iniziale e quella residua. Seleziona “Dopo refine” per vedere la nuova prova.'],
+  raffinata:['Il foglio v2 verifica il profilo v1','La seconda curva tiene conto della precedente. Anche la nuova pellicola va esposta e misurata. Se la foto convince e il diario è completo, si può promuovere il profilo v1.'],
+  lampada:['Ricontrolla l’esposizione','Il blu più scuro si è spostato di '+signed(test.ext.dmax_shift)+' sulla scala iniziale. La tolleranza è ±'+f(test.ext.tolerance)+'. Qui ho ridotto la dose UV. Nella realtà controlla anche distanza, carta, stesura e acquisizione. Ripeti il tempo base prima di cambiare curva.']
+ };
+ if(!D.default)texts.stabile[1]='La catena è rimasta stabile. Controlla i dettagli che ti interessano nella fotografia. La verifica numerica e l’accettazione del profilo sono due decisioni distinte.';
+ const panel=$('verdict');panel.className='note '+(test.outcome==='accepted'?'good':'warn');
+ panel.innerHTML='<span class="tag">verify · '+test.outcome+'</span><h3>'+texts[name][0]+'</h3><p>'+texts[name][1]+'</p>';
+ $('reference').textContent='Rosso grezzo del blu pieno da '+f(D.before.refs[0],4)+' a '+f(test.refs[0],4)+'. Bianco carta da '+f(D.before.refs[1],4)+' a '+f(test.refs[1],4)+'.';
+}
+for(const [key,name] of Object.entries(scenarios)){
+ const b=document.createElement('button');b.value=key;b.textContent=name;b.onclick=()=>change(key);$('scenario2').append(b)
+}
+$('scenario').onchange=e=>change(e.target.value);
+$('base').innerHTML=D.times.map(t=>'<tr class="'+(t.minutes*60===D.base.t_base_s?'highlight':'')+'"><td>'+t.minutes+'</td><td>'+f(t.d,4)+'</td><td>'+f(Math.abs(D.base.d_max-t.d),4)+'</td></tr>').join('');
+$('timeExplain').textContent='La prima striscia che dista al massimo '+f(D.base.delta)+' dal blu maggiore è quella da '+D.base.t_base_s/60+' minuti. È un risultato simulato. Il tempo della tua lampada va misurato con la tua carta e la tua pellicola.';
+$('version').textContent='Print Lab '+D.version+'   /   Quaderno di studio indipendente';
+$('method').textContent='Ho usato un foglio A4 a 150 ppi, una foto di '+f(D.mm[0],1)+' × '+f(D.mm[1],1)+' mm e scansioni RGB simulate a 200 dpi per contenere il calcolo. La verifica usa una nuova scansione di v0 nella stessa sessione simulata. I dati della scala provengono da measure, fit e verify. La tinta usa la tavolozza indicativa del report. Le mappe illustrano le letture e non prevedono la resa esatta della carta.';
+if(lange){
+ document.title='Print Lab · 01B · Migrant Mother';
+ document.querySelector('header .kicker').textContent='Print Lab  /  Lezione 01B';
+ document.querySelector('h1').textContent='Migrant Mother';
+ $('intro').textContent='Dorothea Lange, Nipomo, 1936. Segui i mezzitoni sulla fronte, la piega della coperta e le ombre nei capelli. Poi confronta due punti vicini sul tessuto.';
+ $('cheek').textContent='Fronte';$('collar').textContent='Coperta';$('jacket').textContent='Capelli';
+ $('contrast').hidden=false;
+ $('fabric').onclick=()=>$('collar').click();
+ $('fold').onclick=()=>selectPoint(...pair[1]);
+ $('credit').innerHTML='Dorothea Lange, <i>Migrant Mother</i>, 1936. Farm Security Administration, <a href="https://www.loc.gov/resource/fsa.8b29516/">Library of Congress, fsa.8b29516</a>. <a href="https://github.com/usv240/trueprint/blob/f04ae54c00ac7db488dbc78bb769a622ed93fe58/assets/samples/migrant_mother.jpg">Copia di studio</a> in grigio, 1.280 × 1.664 pixel. <a href="https://commons.wikimedia.org/wiki/File:Migrant_Mother_(LOC_fsa.8b29516).jpg">Scansione ad alta risoluzione</a>.';
+}else if(D.default){
+ $('credit').innerHTML='Ritratto di Grace Hopper, copia dimostrativa di Matplotlib, 512 × 600 pixel. Per una prova fisica puoi usare questo <a href="https://commons.wikimedia.org/wiki/File:Commodore_Grace_M._Hopper,_USN_(covered).jpg">ritratto di James S. Davis, 2.400 × 3.000 pixel</a>. Mantieni lo stesso file sulle due stampe.';
+}else{
+ $('intro').textContent='Confronta la stessa fotografia prima e dopo la correzione. Tocca dapprima un’ombra, poi un mezzotono e infine una luce che contenga ancora dettagli.';
+ for(const id of ['cheek','collar','jacket'])$(id).hidden=true;
+ $('places').classList.add('single');$('credit').textContent='La fotografia è stata letta sul tuo computer. Questo quaderno contiene le sue mappe tonali.';
+}
+change('stabile');if(D.default||lange)$('cheek').click();else selectPoint(x,y)
+</script>
+</body>
+</html>
