@@ -4,7 +4,7 @@ titolo: Titolo breve
 stato: bozza   # bozza | in revisione | accettata | respinta | ritirata | attuata
 autore: l'utente | claude.ai | ChatGPT | esterno
 data: AAAA-MM-GG
-esito: ""      # se accettata: milestone Mn, ADR-NNN o R-xx
+esito: ""      # se accettata: milestone Mn, ADR-NNN, R-xx o capitolo di teoria
 ---
 
 # NNNN - Titolo
