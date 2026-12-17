@@ -1,7 +1,7 @@
 ---
 proposta: "0001"
 titolo: Due ritratti per leggere la curva di correzione
-stato: bozza
+stato: in revisione
 autore: ChatGPT
 data: 2026-12-17
 esito: ""
