@@ -32,11 +32,22 @@ Numero a 4 cifre, in ordine, mai riusato; slug minuscolo con trattini.
 
 Una proposta accettata diventa lavoro di milestone (PLAN.md), un ADR (`docs/adr/`) o una voce di ricerca (RESEARCH.md); il campo `esito` dell'intestazione dice quale.
 
+## Branch
+
+- Una proposta nasce da `main` aggiornato sul branch `proposal-NNNN-slug` e tocca solo la sua cartella. Il numero è il primo libero fra `main` e i branch `origin/proposal-*`.
+- Finché è `bozza` o `in revisione` vive solo sul suo branch: nessuna PR verso `main`. La revisione (`revisione.md`) si scrive sullo stesso branch.
+- Se è accettata, entra in `main` con la PR del lavoro che la attua (branch di milestone, ADR o ricerca), insieme alla sua riga nell'indice e allo stato aggiornato.
+- Se è respinta o ritirata, resta sul suo branch con lo stato e il motivo, e non entra in `main`.
+
+Le proposte in corso si vedono con `git fetch && git branch -r --list 'origin/proposal-*'`.
+
 ## Precedente
 
 Il pacchetto iniziale (PLAN, MATH, RESEARCH) è nato su claude.ai ed è stato adottato dopo revisione. Non ha cartella retroattiva.
 
 ## Indice
+
+Solo le proposte entrate in `main`; quelle in corso stanno sui loro branch.
 
 | N. | Proposta | Stato | Esito |
 |---|---|---|---|
