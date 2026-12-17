@@ -731,6 +731,59 @@ def promote(
         typer.echo(f"  verifica: {out.evidence}")
 
 
+class ExportChoice(StrEnum):
+    acv = "acv"
+    cube = "cube"
+    gimp = "gimp"
+    csv = "csv"
+    all = "all"
+
+
+@app.command()
+def export(
+    profile: Annotated[str, typer.Argument(help="Id (es. cal-01-v1) o percorso del profilo.")],
+    format_: Annotated[
+        list[ExportChoice] | None,
+        typer.Option("--format", help="acv, cube, gimp, csv o all (default). Si può ripetere."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            help="Cartella di uscita (default: $PRINTLAB_EXPORTS o ~/printlab-data/exports)."
+        ),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà un'esportazione già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """La curva del profilo per altri programmi: Photoshop (.acv), GIMP, LUT .cube, CSV. Sempre
+    la curva sul positivo, da applicare prima di invertire."""
+    from printlab.config import exports_root
+    from printlab.export.run import GROUPS, ExportError, export_profile
+    from printlab.profiles import ProfileError, find_profile
+
+    chosen = [c.value for c in (format_ or [ExportChoice.all])]
+    groups = list(GROUPS) if "all" in chosen else [g for g in GROUPS if g in chosen]
+    formats = tuple(f for g in groups for f in GROUPS[g])
+    try:
+        loaded = find_profile(profile, experiments=experiments_root(root))
+        res = export_profile(loaded, out_dir=exports_root(out), formats=formats, force=force)
+    except (ProfileError, ExportError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Esportazione: {res.folder}")
+    for f in res.manifest.files:
+        if f.error is None:
+            detail = ""
+        elif f.error_unit == "levels-8bit":
+            detail = f" (distanza dalla curva {f.error:.2f} livelli su 255, {f.points} punti)"
+        else:
+            detail = f" (distanza dalla curva {f.error:.0f} codici a 16 bit)"
+        typer.echo(f"  {f.name}{detail}")
+    typer.echo("Applica la curva al positivo, poi inverti e rifletti: istruzioni in LEGGIMI.txt.")
+    for w in res.manifest.warnings:
+        typer.echo(f"Attenzione: {w}")
+
+
 @app.command("check-paper")
 def check_paper_cmd(
     experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],

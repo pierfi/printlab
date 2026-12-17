@@ -1,0 +1,202 @@
+{
+  "$defs": {
+    "ExportedFile": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "error_at_p": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error At P"
+        },
+        "error_unit": {
+          "anyOf": [
+            {
+              "enum": [
+                "levels-8bit",
+                "codes-16bit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Unit"
+        },
+        "format": {
+          "enum": [
+            "acv",
+            "cube-1d",
+            "cube-3d",
+            "gimp-3",
+            "gimp-2.10",
+            "csv-lut",
+            "csv-readings"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "minimum": 2,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Points"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "share_over_one_level": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Share Over One Level"
+        }
+      },
+      "required": [
+        "format",
+        "name",
+        "sha256"
+      ],
+      "title": "ExportedFile",
+      "type": "object"
+    },
+    "ProfileRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ProfileStatus"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "sha256",
+        "path"
+      ],
+      "title": "ProfileRef",
+      "type": "object"
+    },
+    "ProfileStatus": {
+      "enum": [
+        "draft",
+        "candidate",
+        "accepted",
+        "retired"
+      ],
+      "title": "ProfileStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "convention": {
+      "const": "positive_before_inversion",
+      "default": "positive_before_inversion",
+      "title": "Convention",
+      "type": "string"
+    },
+    "created": {
+      "format": "date-time",
+      "title": "Created",
+      "type": "string"
+    },
+    "curve_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Curve Sha256",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/ExportedFile"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "profile": {
+      "$ref": "#/$defs/ProfileRef"
+    },
+    "schema": {
+      "const": "printlab.export/1",
+      "default": "printlab.export/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "created",
+    "tool_version",
+    "profile",
+    "curve_sha256",
+    "files"
+  ],
+  "title": "ExportManifest",
+  "type": "object"
+}

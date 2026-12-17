@@ -42,6 +42,20 @@ def negatives_root(override: Path | None = None) -> Path:
     return (DEFAULT_DATA_DIR / "negatives").expanduser()
 
 
+EXPORTS_ENV = "PRINTLAB_EXPORTS"
+
+
+def exports_root(override: Path | None = None) -> Path:
+    """Where curve exports are written: explicit override, then ``$PRINTLAB_EXPORTS``, then
+    ``~/printlab-data/exports``."""
+    if override is not None:
+        return override.expanduser()
+    env = os.environ.get(EXPORTS_ENV)
+    if env:
+        return Path(env).expanduser()
+    return (DEFAULT_DATA_DIR / "exports").expanduser()
+
+
 def max_input_pixels(override: int | None = None) -> int:
     """Largest input photo accepted (R-16): option, then ``$PRINTLAB_MAX_PIXELS``, then the
     default of :data:`printlab.io.images.MAX_INPUT_PIXELS`."""

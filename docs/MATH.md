@@ -485,11 +485,11 @@ Cube LUT Specification 1.0: testo ASCII, righe separate da LF, numeri `%.6f` in 
 - **1D**, `LUT_1D_SIZE 4096`: riga `k` = `c(k/4095)` ripetuto su R, G, B.
 - **3D**, `LUT_3D_SIZE 65`, per i programmi che accettano solo il 3D: riga `(r, g, b)` = `(c(r/64), c(g/64), c(b/64))`, con il rosso che varia più in fretta. Applica `c` a ogni canale: su un grigio (R = G = B) l'interpolazione trilineare o tetraedrica si riduce a quella lineare fra i nodi della diagonale, e l'uscita resta grigia.
 
-Errore dichiarato: `max_x |L(x) − c(x)|` su 65 536 valori di `x`, con `L` l'interpolazione lineare fra i nodi, in codici a 16 bit.
+Errore dichiarato: `max_x |L(x) − c(x)|` su 65 536 valori di `x`, con `L` l'interpolazione lineare fra i nodi, in codici a 16 bit. Oltre 257 codici (un livello a 8 bit) l'esportazione avverte e indica il valore di `p` dove l'errore è massimo: succede con la 3D quando la curva piega di colpo agli estremi (un plateau).
 
 ### 10.4 CSV
 
-Due file: la LUT (`p, c(p)`, 256 righe) e le misure per gradino (`gradino, scala, p, p_scritto, m, s, y, peso`).
+Due file: la LUT (`p, c(p)`, 256 righe) e le letture del profilo, una riga per gradino e scala (`gradino, scala, p, m, s, y, peso, flag`). Separatore virgola, punto decimale.
 
 ---
 
