@@ -778,6 +778,8 @@ def export(
             detail = f" (distanza dalla curva {f.error:.2f} livelli su 255, {f.points} punti)"
         else:
             detail = f" (distanza dalla curva {f.error:.0f} codici a 16 bit)"
+        if f.print_error is not None:
+            detail = f"{detail[:-1]}; sulla stampa al massimo {f.print_error:.3f} di tono)"
         typer.echo(f"  {f.name}{detail}")
     typer.echo("Applica la curva al positivo, poi inverti e rifletti: istruzioni in LEGGIMI.txt.")
     for w in res.manifest.warnings:

@@ -491,6 +491,16 @@ Errore dichiarato: `max_x |L(x) − c(x)|` su 65 536 valori di `x`, con `L` l'in
 
 Due file: la LUT (`p, c(p)`, 256 righe) e le letture del profilo, una riga per gradino e scala (`gradino, scala, p, m, s, y, peso, flag`). Separatore virgola, punto decimale.
 
+### 10.5 Effetto sulla stampa
+
+L'errore di un formato è nel valore scritto; quello che conta è il tono stampato. Con la risposta `f` misurata sul foglio da cui nasce il profilo (§5, sui valori scritti):
+
+```
+E_stampa = max_p | f(ĉ(p)) − f(c(p)) |        ĉ = la curva come la disegna il programma
+```
+
+su 256 valori per l'`.acv`, su 65 536 per le LUT. Dove `f` è piatta (un plateau) anche un errore grande nel valore scritto non cambia la stampa; dove `f` è ripida un errore piccolo sì. `E_stampa` va nel manifest e nel terminale accanto all'errore del formato, e si confronta con la soglia di accettazione `E_max` (§9). Sotto 0,005 è trascurabile: è sotto il rumore di una lettura. Per un profilo raffinato (§8) le letture sono state fatte attraverso la curva del genitore e da sole non danno `f`: `E_stampa` non si calcola.
+
 ---
 
 ## 11. Anteprima di stampa (soft proof)

@@ -75,6 +75,10 @@ def test_export_all_formats(root: Path, tmp_path: Path) -> None:
         assert sha256_file(folder / f.name) == f.sha256
     by = {f.format: f for f in manifest.files}
 
+    for fmt in ("acv", "cube-1d", "cube-3d", "gimp-3", "gimp-2.10"):
+        assert by[fmt].print_error is not None
+        assert by[fmt].print_error < 0.05, fmt
+    assert by["cube-1d"].print_error < 1e-3
     master = read_acv((folder / by["acv"].name).read_bytes())[0]
     err = np.max(np.abs(natural_spline(master) - 255 * lut(np.arange(256) / 255)))
     assert err == pytest.approx(by["acv"].error)

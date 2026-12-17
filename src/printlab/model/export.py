@@ -31,6 +31,9 @@ class ExportedFile(PrintlabModel):
     """Where the error is largest."""
     share_over_one_level: float | None = Field(default=None, ge=0, le=1)
     """Share of the values of ``p`` where the error exceeds one level of 8 bits."""
+    print_error: float | None = Field(default=None, ge=0)
+    """Largest change of the printed tone the error causes, through the response measured on
+    the calibration sheet (MATH §10.5); ``None`` when it cannot be estimated."""
     points: int | None = Field(default=None, ge=2)
     """Control points (``.acv``) or nodes per axis (``.cube``, GIMP samples)."""
 

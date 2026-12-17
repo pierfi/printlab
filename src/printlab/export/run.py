@@ -11,7 +11,8 @@ from typing import Any, Final
 
 import numpy as np
 
-from printlab.core.tonal import Lut
+from printlab.core.metrics import ACCEPT_REAL
+from printlab.core.tonal import Lut, Response, fit_response
 from printlab.export.acv import choose_points, natural_spline, write_acv
 from printlab.export.csv import lut_csv, readings_csv
 from printlab.export.cube import SIZE_1D, SIZE_3D, cube_1d, cube_3d
@@ -20,7 +21,7 @@ from printlab.io.hashing import sha256_bytes
 from printlab.model.common import Chain
 from printlab.model.export import ExportedFile, ExportFormat, ExportManifest
 from printlab.model.negative import ProfileRef
-from printlab.model.profile import ProfileStatus
+from printlab.model.profile import Profile, ProfileStatus
 from printlab.profiles import LoadedProfile
 from printlab.report.html import CHAIN_LABELS
 from printlab.version import __version__
@@ -34,6 +35,8 @@ GROUPS: Final[dict[str, tuple[ExportFormat, ...]]] = {
 ONE_LEVEL_16: Final = 257.0
 """One level of 8 bits in 16-bit codes: above it a ``.cube`` gets a warning (MATH §10.3)."""
 ACV_WARN_LEVELS: Final = 1.0
+PRINT_NEGLIGIBLE: Final = 0.005
+"""A printed-tone change below this is under the noise of one reading (MATH §10.5)."""
 
 
 class ExportError(Exception):
@@ -54,12 +57,31 @@ def _error_info(x: np.ndarray, e: np.ndarray, threshold: float) -> dict[str, Any
     return {"error": float(e[k]), "error_at_p": float(x[k]), "share_over_one_level": share}
 
 
-def _lin_error(lut: Lut, nodes: int) -> dict[str, Any]:
+def chain_response(profile: Profile) -> Response | None:
+    """The response ``f`` measured on the sheet the profile comes from, as a function of the
+    written value. Only for a first profile: a refined one was measured through the parent's
+    curve, and its readings alone do not give ``f`` (MATH §10.5)."""
+    if profile.parent is not None:
+        return None
+    return fit_response(*profile.fit_arrays())
+
+
+def _print_error(f: Response | None, x: np.ndarray, written: np.ndarray, lut: Lut) -> float | None:
+    """MATH §10.5: ``max |f(ĉ(p)) − f(c(p))|``, the printed tone the export changes."""
+    if f is None:
+        return None
+    return float(np.max(np.abs(f(np.clip(written, 0, 1)) - f(lut(x)))))
+
+
+def _lin_error(lut: Lut, nodes: int, f: Response | None) -> dict[str, Any]:
     """Error in 16-bit codes of linear interpolation between ``nodes`` values of ``c``."""
     x = np.linspace(0, 1, 65536)
     grid = np.linspace(0, 1, nodes)
-    e = np.abs(np.interp(x, grid, lut(grid)) - lut(x)) * 65535
-    return {**_error_info(x, e, ONE_LEVEL_16), "error_unit": "codes-16bit", "points": nodes}
+    drawn = np.interp(x, grid, lut(grid))
+    e = np.abs(drawn - lut(x)) * 65535
+    info = _error_info(x, e, ONE_LEVEL_16)
+    info["print_error"] = _print_error(f, x, drawn, lut)
+    return {**info, "error_unit": "codes-16bit", "points": nodes}
 
 
 def _render(
@@ -68,6 +90,7 @@ def _render(
     """File content and the error fields of its manifest entry."""
     prof = loaded.profile
     lut = prof.correction()
+    f = chain_response(prof)
     title = f"Print Lab {prof.id}"
     if fmt == "acv":
         curve = choose_points(lut)
@@ -77,16 +100,18 @@ def _render(
                 "senza invertire i toni. Controlla il profilo (printlab fit)."
             )
         x = np.arange(256) / 255
-        e = np.abs(natural_spline(curve.points) - 255 * lut(x))
+        drawn = natural_spline(curve.points)
+        e = np.abs(drawn - 255 * lut(x))
         info = {**_error_info(x, e, ACV_WARN_LEVELS), "error_unit": "levels-8bit"}
+        info["print_error"] = _print_error(f, x, drawn / 255, lut)
         return write_acv(curve.points), {**info, "points": len(curve.points)}
     if fmt in ("cube-1d", "cube-3d"):
         size = SIZE_1D if fmt == "cube-1d" else SIZE_3D
         text = (cube_1d if fmt == "cube-1d" else cube_3d)(lut, title, comments, size)
-        return text.encode("ascii"), _lin_error(lut, size)
+        return text.encode("ascii"), _lin_error(lut, size, f)
     if fmt in ("gimp-3", "gimp-2.10"):
         text = gimp_preset(lut, "3" if fmt == "gimp-3" else "2.10", comments)
-        return text.encode("ascii"), _lin_error(lut, SAMPLES)
+        return text.encode("ascii"), _lin_error(lut, SAMPLES, f)
     if fmt == "csv-lut":
         return lut_csv(lut).encode("ascii"), {}
     return readings_csv(prof).encode("ascii"), {}
@@ -120,17 +145,29 @@ def _warnings(loaded: LoadedProfile, files: list[ExportedFile]) -> list[str]:
             f"{100 * f.share_over_one_level:.1f} % della scala"
         )
         levels = f.error if f.error_unit == "levels-8bit" else f.error / ONE_LEVEL_16
+        if f.print_error is None:
+            effect = " L'effetto sulla stampa non si può stimare per un profilo raffinato."
+        elif f.print_error <= PRINT_NEGLIGIBLE:
+            effect = (
+                f" Sulla stampa cambia il tono al massimo di {f.print_error:.3f}: trascurabile "
+                "(lì la catena stampa quasi lo stesso tono per valori diversi)."
+            )
+        else:
+            effect = (
+                f" Sulla stampa cambia il tono fino a {f.print_error:.3f} (soglia di "
+                f"accettazione {ACCEPT_REAL.emax:.2f})."
+            )
         if f.format == "acv":
             out.append(
                 f"{f.name}: con {f.points} punti Photoshop ricostruisce la curva fino a "
-                f"{levels:.1f} livelli su 255 da quella del profilo ({where}). Per una curva "
-                "esatta usa il preset GIMP, il .cube 1D o printlab negative."
+                f"{levels:.1f} livelli su 255 da quella del profilo ({where}).{effect} Per "
+                "una curva esatta usa il preset GIMP, il .cube 1D o printlab negative."
             )
         else:
             out.append(
                 f"{f.name}: fra i suoi {f.points} nodi la LUT si allontana dalla curva fino a "
                 f"{levels:.1f} livelli su 255 ({where}). Succede dove la curva piega di colpo, "
-                "come con un plateau nella stampa. Per una curva esatta usa "
+                f"come con un plateau nella stampa.{effect} Per una curva esatta usa "
                 f"{_ALTERNATIVE[f.format]}."
             )
     return out
@@ -177,6 +214,8 @@ def readme(manifest: ExportManifest) -> str:
                 f"  distanza massima dalla curva: {f.error:.0f} codici a 16 bit "
                 f"({f.error / ONE_LEVEL_16:.2f} livelli su 255)"
             )
+        if f.print_error is not None:
+            lines.append(f"  effetto massimo sul tono stampato: {f.print_error:.3f}")
     if manifest.warnings:
         lines += ["", "AVVISI"] + [f"- {w}" for w in manifest.warnings]
     lines += ["", "COME USARLI", *_HOWTO, ""]

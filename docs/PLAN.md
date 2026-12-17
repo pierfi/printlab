@@ -274,8 +274,9 @@ I numeri delle cartelle corrispondono ai **passi del documento Notion 06**.
 | `printlab refine CAL-01` | 9b | correzione composta se serve un'altra iterazione |
 | `printlab promote cyanotype-v1` | 9b | profilo → `accepted` |
 | `printlab check-paper --profile cyanotype-v1 scan.tif` | "cambio carta" | la curva regge con la nuova carta? |
-| `printlab export cyanotype-v1 --format acv|cube|csv` | - | esportazioni |
+| `printlab export cyanotype-v1 [--format acv|cube|gimp|csv]` | - | esportazioni per altri programmi |
 | `printlab proof foto.tif --profile cyanotype-v1` | - | anteprima simulata |
+| `printlab compare CAL-01:v0 CAL-01:v1` | - | più misure negli stessi grafici |
 | `printlab simulate --scenario plateau-blue` | test/demo | genera scansioni sintetiche |
 | `printlab ui` | - | interfaccia Streamlit |
 
@@ -368,7 +369,7 @@ Ogni milestone: branch dedicato, test verdi, aggiornamento di `docs/` se serve, 
 
 ### M7 - Esportazioni, anteprima, confronti
 
-- `export`: `.acv` (≤ 16 punti, errore riportato), `.cube` 1D e 3D, `.csv`, preset GIMP (se fattibile, R2).
+- `export`: `.acv` (≤ 14 punti, il massimo di Photoshop secondo R2; errore riportato), `.cube` 1D e 3D, `.csv`, preset GIMP 3 e 2.10; per ogni file l'errore sulla curva e l'effetto sul tono stampato (MATH §10).
 - `proof`: anteprima della stampa dalla tabella colore misurata (MATH §11).
 - `compare`: più misure nello stesso grafico (esperimenti "per i curiosi").
 - **Test**: rilettura dei file esportati; `.acv` riletto e ricostruito entro l'errore dichiarato.

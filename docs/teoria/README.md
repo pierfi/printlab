@@ -18,5 +18,6 @@ Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si s
 | 10 | [Verifica, raffinamento e cambio carta](10-verifica-e-raffinamento.md) | estremi invariati, composizione c₁∘c₂, arresto sul rumore, stati del profilo, carta nuova |
 | 11 | [Il tempo base](11-tempo-base.md) | prova a strisce, saturazione, ossidazione dopo il lavaggio, foto del telefono come misura relativa |
 | 12 | [Leggere la curva su una foto](12-leggere-la-curva-su-una-foto.md) | un tono e due toni su un ritratto, pendenza della risposta, la foto conferma e la scala decide |
+| 13 | [Esportare la curva e vedere la stampa](13-esportare-la-curva.md) | spline dell'.acv, LUT .cube e GIMP, errore sul tono stampato, anteprima in Lab, confronto di più misure |
 
 Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.
