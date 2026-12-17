@@ -36,10 +36,11 @@ def test_one_tone_lands_on_the_target(module: ModuleType) -> None:
     assert n["cheek_v1"] == pytest.approx(n["cheek_p"], abs=0.01)
 
 
-def test_two_tones_lose_and_recover_their_distance(module: ModuleType) -> None:
+@pytest.mark.parametrize("prefix", ["", "lange_"])
+def test_two_tones_lose_and_recover_their_distance(module: ModuleType, prefix: str) -> None:
     n = module.numbers()
-    assert n["AB_v0"] < 0.7 * n["AB_p"]
-    assert n["AB_v1"] == pytest.approx(n["AB_p"], abs=0.01)
+    assert n[f"{prefix}AB_v0"] < 0.7 * n[f"{prefix}AB_p"]
+    assert n[f"{prefix}AB_v1"] == pytest.approx(n[f"{prefix}AB_p"], abs=0.01)
 
 
 def test_photo_figures_are_up_to_date(module: ModuleType) -> None:
