@@ -40,4 +40,4 @@ Il pacchetto iniziale (PLAN, MATH, RESEARCH) è nato su claude.ai ed è stato ad
 
 | N. | Proposta | Stato | Esito |
 |---|---|---|---|
-| 0001 | [Due ritratti per leggere la curva di correzione](0001-ritratti/README.md) | bozza | |
+| | nessuna | | |
