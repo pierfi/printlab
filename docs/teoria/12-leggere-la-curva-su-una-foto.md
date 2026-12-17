@@ -2,7 +2,7 @@
 
 `verify` giudica una curva da 21 gradini: errore medio, errore massimo, estremi. Ma una calibrazione si fa per stampare fotografie, e su una fotografia quei numeri non si vedono direttamente. Questo capitolo segue la stessa calibrazione dalla scala a un ritratto, con due prove: dove va a finire **un tono**, e che cosa succede alla **distanza fra due toni**. Poi mette accanto i quattro esiti di `verify` e mostra perché la decisione si prende sulla scala e non sulla foto.
 
-Tutti i numeri vengono dal laboratorio virtuale: la catena regolare (`ideal`) del simulatore, i suoi semi fissi e la misura vera del tool. Il ritratto è quello di Grace Hopper incluso in Matplotlib. Le figure e i numeri li genera `docs/scripts/photo_figures.py`, e il test `tests/e2e/test_photo_figures.py` controlla che il simulatore racconti ancora questa storia.
+Tutti i numeri vengono dal laboratorio virtuale: la catena regolare (`ideal`) del simulatore, i suoi semi fissi e la misura vera del tool. I ritratti sono due: Grace Hopper, il campione incluso in Matplotlib, e *Migrant Mother* di Dorothea Lange, da una copia di studio della scansione della Library of Congress (`docs/scripts/data/`). Le figure e i numeri li genera `docs/scripts/photo_figures.py`, e il test `tests/e2e/test_photo_figures.py` controlla che il simulatore racconti ancora questa storia.
 
 ## Lo spazio in cui si legge
 
@@ -43,6 +43,22 @@ Due avvertenze:
 - **Distanze uguali non vogliono dire toni giusti.** Una stampa che spostasse A e B tutti e due di 0,05 manterrebbe la distanza, ma sbaglierebbe tutti e due i toni. Le due prove si guardano insieme.
 - **La lettura locale non è un gradino.** Sfocatura, risoluzione e allineamento spostano di qualche millesimo i valori su un volto, e molto di più vicino a un bordo netto. Il gradino uniforme resta il riferimento.
 
+## La stessa curva su un'altra foto
+
+*Migrant Mother* (Dorothea Lange, 1936) ha toni molto diversi dal ritratto di Hopper: quasi tutto sta nei mezzitoni, e l'unica alta luce ampia è il panno chiaro in basso. La curva è la stessa c₁, con la stessa catena e gli stessi semi. Il panno (A) e la coperta sopra di esso (B) sono due toni chiari vicini.
+
+| | A · panno chiaro | B · coperta | Distanza |
+|---|---:|---:|---:|
+| Positivo | 0,914 | 0,737 | 0,177 |
+| Stampa v0, senza curva | 0,968 | 0,863 | 0,105 |
+| Stampa v1, con c₁ | 0,914 | 0,736 | 0,177 |
+
+![Migrant Mother da positivo, stampa v0 e stampa v1. In v0 la foto è slavata e panno e coperta si avvicinano; in v1 tornano alla distanza del positivo.](../img/photo-two-tones-lange.png)
+
+La distanza perde di nuovo il 40 % e la curva la restituisce. Qui però si vede anche un'altra cosa: in v0 **tutta** la foto è più chiara, perché la risposta della catena sta sopra la diagonale in tutta la scala, e una foto fatta di mezzitoni ne risente ovunque. Il ritratto di Hopper, con il suo nero pieno e il colletto bianco, lo nasconde meglio.
+
+La curva non dipende dalla foto: è la stessa c₁, ricavata dalla scala. Le due foto mostrano lo stesso fatto in punti diversi, e una foto vale come prova solo per i toni che contiene. Per confrontare due stampe fisiche si usano lo stesso file e la stessa inquadratura.
+
 ## Quattro verifiche sulla stessa foto
 
 La stessa curva c₁ va su quattro fogli corretti, stampati in quattro situazioni (capitolo 10 per le regole).
@@ -65,4 +81,4 @@ La regola che ne segue: **la foto conferma, la scala decide.** `promote --photo-
 - MATH §1 (convenzioni e pipeline), §3 (curva e inversione), §8 (composizione), §9.1 (decisione della verifica), §13 (dalla foto al positivo).
 - Capitoli 2 (misura), 6 (scala doppia), 9 (dalla foto al negativo), 10 (verifica e raffinamento).
 - Proposta 0001, "Due ritratti per leggere la curva di correzione": l'idea delle due prove e dei quattro scenari.
-- Fotografia: Commodore Grace M. Hopper, James S. Davis, U.S. Navy (pubblico dominio negli Stati Uniti), come campione `grace_hopper.jpg` di Matplotlib.
+- Fotografie (pubblico dominio negli Stati Uniti): Commodore Grace M. Hopper, James S. Davis, U.S. Navy, come campione `grace_hopper.jpg` di Matplotlib; *Migrant Mother*, Dorothea Lange, Nipomo 1936, Farm Security Administration, [Library of Congress fsa.8b29516](https://www.loc.gov/resource/fsa.8b29516/), copia di studio descritta in `docs/scripts/data/README.md`.

@@ -48,3 +48,5 @@ La decisione è dell'utente.
 ## Decisione
 
 2026-12-17: accettata come capitolo di teoria. Attuata con il capitolo 12, lo script `docs/scripts/photo_figures.py` e il test `tests/e2e/test_photo_figures.py`. Rispetto alla destinazione proposta, le due prove usano lo stesso ritratto (Grace Hopper): la foto di Lange e la sua copia di studio non entrano nel repository.
+
+Aggiornamento 2026-12-17, su richiesta dell'utente: *Migrant Mother* entra nel capitolo 12 come seconda foto, da una copia di studio della scansione della Library of Congress con ritaglio documentato (`docs/scripts/data/README.md`). Il problema 2 della revisione è risolto così; la copia del repository di terzi resta fuori.
