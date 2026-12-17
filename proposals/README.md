@@ -30,7 +30,7 @@ Numero a 4 cifre, in ordine, mai riusato; slug minuscolo con trattini.
 
 `bozza` → `in revisione` → `accettata` → `attuata`; oppure `respinta`, `ritirata`.
 
-Una proposta accettata diventa lavoro di milestone (PLAN.md), un ADR (`docs/adr/`) o una voce di ricerca (RESEARCH.md); il campo `esito` dell'intestazione dice quale.
+Una proposta accettata diventa lavoro di milestone (PLAN.md), un ADR (`docs/adr/`), una voce di ricerca (RESEARCH.md) o un capitolo di teoria (`docs/teoria/`); il campo `esito` dell'intestazione dice quale.
 
 ## Branch
 
@@ -51,4 +51,4 @@ Solo le proposte entrate in `main`; quelle in corso stanno sui loro branch.
 
 | N. | Proposta | Stato | Esito |
 |---|---|---|---|
-| | nessuna | | |
+| 0001 | [Due ritratti per leggere la curva di correzione](0001-ritratti/README.md) | attuata | capitolo di teoria 12 |

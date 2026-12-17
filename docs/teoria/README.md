@@ -17,5 +17,6 @@ Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si s
 | 9 | [Dalla foto al negativo](09-negativi.md) | profili ICC, mixer monocromatico, dimensione fisica, striscia di controllo |
 | 10 | [Verifica, raffinamento e cambio carta](10-verifica-e-raffinamento.md) | estremi invariati, composizione c₁∘c₂, arresto sul rumore, stati del profilo, carta nuova |
 | 11 | [Il tempo base](11-tempo-base.md) | prova a strisce, saturazione, ossidazione dopo il lavaggio, foto del telefono come misura relativa |
+| 12 | [Leggere la curva su una foto](12-leggere-la-curva-su-una-foto.md) | un tono e due toni su un ritratto, pendenza della risposta, la foto conferma e la scala decide |
 
 Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.
