@@ -10,6 +10,7 @@ from typing import Final, Literal
 from pydantic import ConfigDict, Field, field_validator
 
 from printlab.model.base import PrintlabModel
+from printlab.model.common import Chain
 from printlab.model.negative import ProfileRef
 
 EXPORT_SCHEMA: Final = "printlab.export/1"
@@ -39,6 +40,8 @@ class ExportManifest(PrintlabModel):
     created: datetime
     tool_version: str
     profile: ProfileRef
+    chain: Chain
+    """The chain the curve was calibrated for: valid only for it (MATH §10)."""
     curve_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     """Hash of the exported curve, as ``Profile.curve_sha256`` (ADR-002)."""
     convention: Literal["positive_before_inversion"] = "positive_before_inversion"

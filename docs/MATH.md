@@ -472,7 +472,7 @@ ripeti finché |P| < 14 e E(P) > 0,5:
 E(P) = max_x |S_P(x) − 255 · c(x/255)|       (in livelli su 255)
 ```
 
-dove `S_P` è la spline naturale per i punti di `P`, tagliata a [0, 255]. Una scelta con `S_P` non monotona su 0..255 si scarta. `E` è l'errore dichiarato: va nel manifest e nel terminale.
+dove `S_P` è la spline naturale per i punti di `P`, tagliata a [0, 255]. Fra i punti candidati si prende il primo, in ordine di errore, che lascia `S_P` monotona su 0..255; se nessuno la lascia monotona si aggiunge comunque il peggiore, perché un punto successivo può raddrizzarla. Alla fine si scrive l'ultimo insieme `P` con `S_P` monotona, rifinito con una ricerca locale che sposta i punti interni di ±1 finché `E` scende: un `.acv` non monotono non esce mai. `E` è l'errore dichiarato: va nel manifest e nel terminale.
 
 ### 10.2 GIMP
 

@@ -377,6 +377,18 @@ def _parse_dpi(
     return info_ppi[0], "file", warnings
 
 
+def latest_measured_sheet(exp_folder: Path) -> str:
+    """The most recent sheet with ``measurements.json``: v0, v1..."""
+    found = [
+        v
+        for v in (f"v{n}" for n in range(MAX_VERSION + 1))
+        if (exp_folder / folder_name("measure", v) / MEASUREMENTS_FILE).is_file()
+    ]
+    if not found:
+        raise ExperimentError(f"nessuna misura in {exp_folder}: esegui prima 'printlab measure'.")
+    return found[-1]
+
+
 def measured_sheet(exp_folder: Path, version: str | None) -> str:
     """The sheet a scan shows: as given, or v0 while no corrected sheet exists. Once there is
     one, the user must say which print was scanned: a wrong guess would overwrite measures."""

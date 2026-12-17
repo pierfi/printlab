@@ -784,6 +784,94 @@ def export(
         typer.echo(f"Attenzione: {w}")
 
 
+@app.command()
+def proof(
+    photo: Annotated[Path, typer.Argument(help="Foto da vedere stampata (TIFF, PNG, JPEG).")],
+    profile: Annotated[str, typer.Option(help="Id (es. cal-01-v1) o percorso del profilo.")],
+    sheet: Annotated[
+        str | None,
+        typer.Option(help="Foglio misurato da cui prendere i colori (default: l'ultimo)."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            help="Cartella di uscita (default: $PRINTLAB_PROOFS o ~/printlab-data/anteprime)."
+        ),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà un'anteprima già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Anteprima simulata: la foto stampata senza e con la curva, nei colori misurati sulla
+    stampa di calibrazione (serve la scansione RGB). Non è una prova colore."""
+    from printlab.config import proofs_root
+    from printlab.io.images import ImageReadError
+    from printlab.profiles import ProfileError, find_profile
+    from printlab.proof.run import ProofError, run_proof
+    from printlab.proof.softproof import LABEL_IT
+
+    try:
+        loaded = find_profile(profile, experiments=experiments_root(root))
+        res = run_proof(photo, loaded, proofs_root(out), sheet=sheet, force=force)
+    except (ProfileError, ProofError, ImageReadError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    lab = res.table.lab
+    typer.echo(f"Anteprima: {res.image}")
+    typer.echo(
+        f"  colori dal foglio {res.sheet}: carta L* {lab[-1, 0]:.0f}, massimo blu L* "
+        f"{lab[0, 0]:.0f} ({len(lab)} gradini); colore della scansione: {res.color_source}"
+    )
+    typer.echo(LABEL_IT)
+    for w in res.warnings:
+        typer.echo(f"Attenzione: {w}")
+
+
+@app.command()
+def compare(
+    sheets: Annotated[
+        list[str],
+        typer.Argument(
+            help="Da 2 a 6 misure: CAL-01 (l'ultimo foglio misurato), CAL-01:v1, oppure il "
+            "percorso di un measurements.json."
+        ),
+    ],
+    target: Annotated[
+        TargetChoice, typer.Option(help="Obiettivo tonale g(p) (MATH §6).")
+    ] = TargetChoice.LINEAR,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            help="File HTML da scrivere (default: confronto.html nella cartella corrente)."
+        ),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Sovrascrive il file se esiste.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Per i curiosi: più misure negli stessi grafici (fogli, esposizioni, carte). Non cambia
+    niente negli esperimenti."""
+    from printlab.compare import compare as run_compare
+    from printlab.core.target import TargetKind, TargetSpec
+    from printlab.report.html import render_compare
+
+    path = out or Path("confronto.html")
+    if path.exists() and not force:
+        typer.echo(f"{path} esiste già: usa --force per sovrascriverlo.", err=True)
+        raise typer.Exit(code=1)
+    try:
+        res = run_compare(sheets, experiments_root(root), TargetSpec(TargetKind(target.value), {}))
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    path.write_text(render_compare(res), encoding="utf-8")
+    typer.echo(f"Confronto: {path}")
+    for s in res.sheets:
+        m = s.fit.measured
+        typer.echo(
+            f"  {s.label}: errore medio {m.mae:.3f}, massimo {m.emax:.3f}, gradini "
+            f"distinguibili {m.separable}/{m.intervals}"
+        )
+
+
 @app.command("check-paper")
 def check_paper_cmd(
     experiment_id: Annotated[str, typer.Argument(help="Esperimento, es. CAL-01.")],

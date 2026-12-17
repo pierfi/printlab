@@ -17,10 +17,12 @@ from printlab.export.csv import lut_csv, readings_csv
 from printlab.export.cube import SIZE_1D, SIZE_3D, cube_1d, cube_3d
 from printlab.export.gimp import SAMPLES, gimp_preset
 from printlab.io.hashing import sha256_bytes
+from printlab.model.common import Chain
 from printlab.model.export import ExportedFile, ExportFormat, ExportManifest
 from printlab.model.negative import ProfileRef
 from printlab.model.profile import ProfileStatus
 from printlab.profiles import LoadedProfile
+from printlab.report.html import CHAIN_LABELS
 from printlab.version import __version__
 
 GROUPS: Final[dict[str, tuple[ExportFormat, ...]]] = {
@@ -69,6 +71,11 @@ def _render(
     title = f"Print Lab {prof.id}"
     if fmt == "acv":
         curve = choose_points(lut)
+        if not curve.monotone:
+            raise ExportError(
+                "la curva del profilo scende in qualche tratto: il .acv non si può scrivere "
+                "senza invertire i toni. Controlla il profilo (printlab fit)."
+            )
         x = np.arange(256) / 255
         e = np.abs(natural_spline(curve.points) - 255 * lut(x))
         info = {**_error_info(x, e, ACV_WARN_LEVELS), "error_unit": "levels-8bit"}
@@ -129,11 +136,25 @@ def _warnings(loaded: LoadedProfile, files: list[ExportedFile]) -> list[str]:
     return out
 
 
+def chain_lines(chain: Chain) -> list[str]:
+    """The filled-in fields of the chain, labelled in Italian."""
+    out = []
+    for name, label in CHAIN_LABELS.items():
+        value = getattr(chain, name)
+        if value is not None:
+            out.append(f"{label}: {value:g}" if isinstance(value, float) else f"{label}: {value}")
+    return out or ["catena non compilata"]
+
+
 def readme(manifest: ExportManifest) -> str:
     """``LEGGIMI.txt``: what the files contain and how to use them, in plain Italian."""
     p = manifest.profile
     lines = [
         f"Print Lab {manifest.tool_version} - curva del profilo {p.id} (stato: {p.status.value})",
+        "",
+        "VALE SOLO PER QUESTA CATENA",
+        *chain_lines(manifest.chain),
+        "Con un'altra carta, chimica, pellicola o esposizione la curva va verificata di nuovo.",
         "",
         "COSA CONTENGONO QUESTI FILE",
         "La curva di correzione c del profilo, da applicare al POSITIVO, prima di invertire.",
@@ -187,6 +208,15 @@ _HOWTO: Final = (
 )
 
 
+def _previous_files(manifest_path: Path) -> set[str]:
+    """Names listed by an earlier export manifest in the same folder (none if unreadable)."""
+    try:
+        old = ExportManifest.from_json(manifest_path.read_bytes())
+    except (OSError, ValueError):
+        return set()
+    return {f.name for f in old.files if Path(f.name).name == f.name}
+
+
 def export_profile(
     loaded: LoadedProfile, *, out_dir: Path, formats: tuple[ExportFormat, ...], force: bool
 ) -> ExportOutputs:
@@ -197,8 +227,10 @@ def export_profile(
     targets = [folder / n for n in [*names, "LEGGIMI.txt", manifest_path.name]]
     if not force and any(t.exists() for t in targets):
         raise ExportError(f"{folder} contiene già un'esportazione: usa --force per rifarla.")
+    stale = _previous_files(manifest_path) - set(names)
     comments = [
         f"Print Lab {__version__}, profilo {prof.id} ({prof.status.value})",
+        "Catena: " + "; ".join(chain_lines(prof.chain)),
         "Curva c sul positivo: applicala PRIMA di invertire, poi rifletti in orizzontale.",
         f"Curva sha256 {prof.curve_sha256()}",
     ]
@@ -214,11 +246,14 @@ def export_profile(
         profile=ProfileRef(
             id=prof.id, status=prof.status, sha256=loaded.sha256, path=str(loaded.path)
         ),
+        chain=prof.chain,
         curve_sha256=prof.curve_sha256(),
         files=files,
         warnings=_warnings(loaded, files),
     )
     folder.mkdir(parents=True, exist_ok=True)
+    for name in sorted(stale):  # files of the export being replaced, not regenerated now
+        (folder / name).unlink(missing_ok=True)
     for name, data in contents:
         (folder / name).write_bytes(data)
     (folder / "LEGGIMI.txt").write_text(readme(manifest), encoding="utf-8")

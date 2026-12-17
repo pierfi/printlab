@@ -110,6 +110,14 @@ def test_acv_reconstruction_within_declared_error(k: int) -> None:
     assert curve.error < 1.0  # smooth corrections: within one level of 255
 
 
+@pytest.mark.parametrize("width", [0.01, 0.03, 0.1])
+def test_acv_stays_monotone_on_a_sharp_shoulder(width: float) -> None:
+    lut = _lut(lambda x: 0.05 + 0.9 / (1 + np.exp(-(x - 0.4) / width)))
+    curve = choose_points(lut)
+    assert curve.monotone
+    assert np.all(np.diff(natural_spline(curve.points)) >= -1e-9)
+
+
 # ---- .cube -------------------------------------------------------------------------------------
 
 

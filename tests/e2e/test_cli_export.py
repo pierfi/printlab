@@ -67,6 +67,7 @@ def test_export_all_formats(root: Path, tmp_path: Path) -> None:
     lut = prof.correction()
     assert manifest.curve_sha256 == prof.curve_sha256()
     assert manifest.convention == "positive_before_inversion"
+    assert manifest.chain == prof.chain
     assert {f.format for f in manifest.files} == {
         "acv", "cube-1d", "cube-3d", "gimp-3", "gimp-2.10", "csv-lut", "csv-readings"
     }  # fmt: skip
@@ -93,6 +94,7 @@ def test_export_all_formats(root: Path, tmp_path: Path) -> None:
 
     readme = (folder / "LEGGIMI.txt").read_text(encoding="utf-8")
     assert "POSITIVO" in readme
+    assert "VALE SOLO PER QUESTA CATENA" in readme
     assert "inverti" in readme
 
 
@@ -105,6 +107,17 @@ def test_export_one_format_and_force(root: Path, tmp_path: Path) -> None:
     assert again.exit_code == 1
     assert "--force" in again.output
     assert run(*args, "--force").exit_code == 0
+
+
+def test_force_with_fewer_formats_removes_the_old_files(root: Path, tmp_path: Path) -> None:
+    base = ("export", "cal-01-v0", "--out", str(tmp_path), "--root", str(root))
+    assert run(*base).exit_code == 0
+    assert run(*base, "--format", "csv", "--force").exit_code == 0
+    folder = tmp_path / "cal-01-v0"
+    manifest = ExportManifest.from_json((folder / "cal-01-v0.export.json").read_bytes())
+    listed = {f.name for f in manifest.files}
+    assert listed == {"cal-01-v0_curva.csv", "cal-01-v0_letture.csv"}
+    assert {p.name for p in folder.iterdir()} == listed | {"LEGGIMI.txt", "cal-01-v0.export.json"}
 
 
 def test_export_unknown_profile(root: Path, tmp_path: Path) -> None:

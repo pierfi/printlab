@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confronto · {{ labels | join(", ") }}</title>
+{% include "_style.html.j2" %}
+</head>
+<body>
+<main>
+<h1>Confronto di {{ rows | length }} misure</h1>
+<p class="sub">Obiettivo <b>{{ target }}</b> · spazio di misura <b>{{ space }}</b> ·
+  creato il {{ created.strftime("%d/%m/%Y %H:%M") }}</p>
+
+<p>Ogni foglio è letto con le sue misure e confrontato con lo stesso obiettivo. Il confronto non
+  cambia niente negli esperimenti: serve a capire, non a decidere. Per decidere su una stampa
+  corretta c'è <code>printlab verify</code>.</p>
+
+<h2>Le misure</h2>
+<div class="scroll">
+<table>
+  <tr><th class="l">Foglio</th><th class="l">Curva sul foglio</th><th>Errore medio</th>
+    <th>Errore massimo</th><th>Gradini distinguibili</th><th>Gamma utile</th>
+    <th>Blu pieno (m)</th><th>Bianco (m)</th><th>Rumore 3σ</th></tr>
+{% for r in rows %}
+  <tr><td class="l"><span style="color: {{ r.color }}">●</span> {{ r.label }}</td>
+    <td class="l">{{ r.curve }}</td>
+    <td>{{ r.mae | n }}</td><td>{{ r.emax | n }}</td>
+    <td>{{ r.separable }}/{{ r.intervals }}</td><td>{{ r.usable | n(2) }}</td>
+    <td>{{ r.m_dmax | n }}</td><td>{{ r.m_white | n }}</td><td>{{ r.noise | n }}</td></tr>
+{% endfor %}
+</table>
+</div>
+
+<h2>I grafici</h2>
+<div class="charts">
+  <figure>{{ charts.comparison }}<figcaption>Toni normalizzati (blu pieno = 0, carta = 1) contro
+    l'obiettivo tratteggiato. Qui conta la forma della risposta: due fogli con la stessa forma
+    si correggono con la stessa curva.</figcaption></figure>
+  <figure>{{ charts.errors }}<figcaption>Errore di ogni gradino dall'obiettivo. La fascia grigia
+    è la soglia di accettazione, quella azzurra il rumore della misura.</figcaption></figure>
+  <figure>{{ charts.raw }}<figcaption>Valori misurati grezzi; le linee puntinate sono il bianco
+    di ogni foglio. Qui si vedono le differenze che la normalizzazione nasconde: un blu pieno più
+    chiaro (meno esposizione, chimica più debole) o una carta più gialla.</figcaption></figure>
+</div>
+
+<h2>Da dove vengono</h2>
+<dl>
+{% for r in rows %}
+  <dt>{{ r.label }}</dt><dd><code>{{ r.source }}</code> (sha256 {{ r.sha[:12] }})</dd>
+{% endfor %}
+</dl>
+
+<footer>Print Lab {{ tool_version }} · printlab compare</footer>
+</main>
+</body>
+</html>

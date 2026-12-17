@@ -56,6 +56,20 @@ def exports_root(override: Path | None = None) -> Path:
     return (DEFAULT_DATA_DIR / "exports").expanduser()
 
 
+PROOFS_ENV = "PRINTLAB_PROOFS"
+
+
+def proofs_root(override: Path | None = None) -> Path:
+    """Where print previews are written: explicit override, then ``$PRINTLAB_PROOFS``, then
+    ``~/printlab-data/anteprime``."""
+    if override is not None:
+        return override.expanduser()
+    env = os.environ.get(PROOFS_ENV)
+    if env:
+        return Path(env).expanduser()
+    return (DEFAULT_DATA_DIR / "anteprime").expanduser()
+
+
 def max_input_pixels(override: int | None = None) -> int:
     """Largest input photo accepted (R-16): option, then ``$PRINTLAB_MAX_PIXELS``, then the
     default of :data:`printlab.io.images.MAX_INPUT_PIXELS`."""

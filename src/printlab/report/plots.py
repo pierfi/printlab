@@ -19,6 +19,8 @@ GRID: Final = "#e4e4e4"
 SERIES_A: Final = "#257de0"
 SERIES_B: Final = "#f47230"
 SERIES_C: Final = "#2e9c5a"
+SERIES: Final = (SERIES_A, SERIES_B, SERIES_C, "#8a4fd0", "#d0457a", "#6b6b6b")
+"""Line colours of a comparison, in order."""
 PLATEAU: Final = {
     PlateauZone.BLUE: "#257de0",
     PlateauZone.WHITE: "#9c9c9c",
@@ -199,4 +201,24 @@ def error_chart(rows: Series, tolerance: float, sigma: float) -> str:
     with mpl.rc_context(_RC):
         fig = Figure(figsize=(5.2, 3.6))
         draw_errors(fig.add_subplot(), rows, tolerance, sigma)
+        return _svg(fig)
+
+
+def raw_chart(rows: Series, ylabel: str) -> str:
+    """Raw readings ``m`` per step, A and B averaged: here exposure and paper differences show,
+    the normalized chart hides them on purpose (MATH §3.4)."""
+    with mpl.rc_context(_RC):
+        fig = Figure(figsize=(5.2, 4.0))
+        ax = fig.add_subplot()
+        for label, fit, color in rows:
+            p = np.array([r.p for r in fit.readings])
+            m = np.array([r.reading.m for r in fit.readings])
+            steps = np.unique(p)
+            mean = [float(np.mean(m[p == v])) for v in steps]
+            ax.plot(steps, mean, color=color, lw=1.6, marker="o", ms=4, label=label)
+            ax.axhline(fit.refs.m_white, color=color, lw=0.8, ls=":")
+        ax.set_xlim(-0.02, 1.02)
+        ax.set_xlabel("p, valore del positivo (0 = blu pieno)")
+        ax.set_ylabel(ylabel)
+        ax.legend(loc="upper left", fontsize=8)
         return _svg(fig)

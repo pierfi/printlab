@@ -73,6 +73,7 @@ def choose_points(lut: Lut, max_points: int = MAX_POINTS) -> AcvCurve:
     def pts(d: dict[int, int]) -> Points:
         return tuple(sorted(d.items()))
 
+    history = [pts(chosen)]
     while len(chosen) < max_points:
         err = np.abs(natural_spline(pts(chosen)) - target)
         if err.max() <= TOLERANCE:
@@ -84,8 +85,15 @@ def choose_points(lut: Lut, max_points: int = MAX_POINTS) -> AcvCurve:
             if _monotone(pts(trial)):
                 best = trial
                 break
+        # No monotone candidate: take the worst point anyway, a later one may straighten the
+        # curve again; only a monotone set is ever returned.
         chosen = best if best is not None else {**chosen, order[0]: int(rounded[order[0]])}
-    points = _refine(pts(chosen), target)
+        history.append(pts(chosen))
+    for candidate in reversed(history):
+        if _monotone(candidate):
+            points = _refine(candidate, target)
+            return AcvCurve(points, reconstruction_error(points, lut), _monotone(points))
+    points = history[0]  # the two end points: monotone whenever c is
     return AcvCurve(points, reconstruction_error(points, lut), _monotone(points))
 
 
