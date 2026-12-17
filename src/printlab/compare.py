@@ -74,7 +74,10 @@ def compare(specs: list[str], experiments: Path, target: TargetSpec) -> CompareR
         if path.resolve() in seen:
             raise ExperimentError(f"{spec}: questa misura è già nel confronto")
         seen.add(path.resolve())
-        meas = SheetMeasurements.from_json(path.read_bytes())
+        try:
+            meas = SheetMeasurements.from_json(path.read_bytes())
+        except (OSError, ValueError) as exc:
+            raise ExperimentError(f"{spec}: {path} non è un file di misure valido") from exc
         try:
             fit = fit_measurements(meas, target)
         except (FitError, ValueError) as exc:

@@ -269,7 +269,7 @@ def export_profile(
     stale = _previous_files(manifest_path) - set(names)
     comments = [
         f"Print Lab {__version__}, profilo {prof.id} ({prof.status.value})",
-        "Catena: " + "; ".join(chain_lines(prof.chain)),
+        *(f"Catena, {line}" for line in chain_lines(prof.chain)),
         "Curva c sul positivo: applicala PRIMA di invertire, poi rifletti in orizzontale.",
         f"Curva sha256 {prof.curve_sha256()}",
     ]

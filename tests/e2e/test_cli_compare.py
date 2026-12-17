@@ -94,3 +94,20 @@ def test_compare_does_not_overwrite(root: Path, tmp_path: Path) -> None:
     res = run("compare", "CAL-01", "CAL-02", "--out", str(out), "--root", str(root))
     assert res.exit_code == 1
     assert out.read_text() == "x"
+
+
+def test_compare_with_another_target(root: Path, tmp_path: Path) -> None:
+    out = tmp_path / "nuova" / "c.html"  # the folder is created
+    res = run("compare", "CAL-01", "CAL-02", "--target", "gamma", "--gamma", "0.8",
+              "--out", str(out), "--root", str(root))  # fmt: skip
+    assert res.exit_code == 0, res.output
+    assert "gamma" in out.read_text(encoding="utf-8")
+
+
+def test_compare_refuses_a_file_that_is_not_measurements(root: Path, tmp_path: Path) -> None:
+    wrong = tmp_path / "profile.json"
+    wrong.write_text('{"schema": "printlab.profile/1"}')
+    res = run("compare", "CAL-01", str(wrong), "--out", str(tmp_path / "c.html"),
+              "--root", str(root))  # fmt: skip
+    assert res.exit_code == 1
+    assert "non è un file di misure valido" in res.output

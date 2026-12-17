@@ -22,10 +22,15 @@ class GimpPresetError(ValueError):
     """A preset that cannot be read; the message is in Italian."""
 
 
+def _ascii(text: str) -> str:
+    """A comment line GIMP and the ASCII file can hold: printable ASCII, no line breaks."""
+    return "".join(ch for ch in text if 32 <= ord(ch) < 127)
+
+
 def gimp_preset(lut: Lut, version: GimpVersion, comments: list[str]) -> str:
     samples = lut(np.linspace(0, 1, SAMPLES))
     values = " ".join(f"{v:.6f}" for v in samples)
-    lines = ["# GIMP 'Curves' settings", *(f"# {c}" for c in comments), _SPACE[version]]
+    lines = ["# GIMP 'Curves' settings", *(f"# {_ascii(c)}" for c in comments), _SPACE[version]]
     lines += [
         "(channel value)",
         "(curve",

@@ -189,3 +189,11 @@ def test_lut_csv() -> None:
     assert lines[0] == "p,c_p"
     assert len(lines) == 257
     assert lines[-1] == "1.000000,1.000000"
+
+
+def test_gimp_comments_stay_ascii_and_on_one_line() -> None:
+    text = gimp_preset(_lut(lambda x: x), "3", ["carta: Canson 300 g/m²\n(channel red)"])
+    assert text.isascii()
+    comment = next(line for line in text.splitlines() if line.startswith("# carta"))
+    assert comment == "# carta: Canson 300 g/m(channel red)"
+    assert sum(line.startswith("(channel ") for line in text.splitlines()) == 5

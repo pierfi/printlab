@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
@@ -22,6 +22,9 @@ from printlab.experiment import (
 from printlab.model.common import Process
 from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
 from printlab.version import __version__
+
+if TYPE_CHECKING:
+    from printlab.core.target import TargetSpec
 
 app = typer.Typer(
     name="printlab",
@@ -556,18 +559,7 @@ def fit(
     root: RootOption = None,
 ) -> None:
     """Passo 6: dalle misure alla curva di correzione, al profilo (bozza) e al report HTML."""
-    from printlab.core.target import TargetKind, TargetSpec
-
-    params: dict[str, float] = {}
-    if target == TargetChoice.GAMMA:
-        params = {"gamma": gamma}
-    elif target == TargetChoice.RANGE:
-        params = {"y_lo": y_lo, "y_hi": y_hi}
-    try:
-        spec = TargetSpec(TargetKind(target.value), params)
-    except ValueError as exc:
-        typer.echo(f"Obiettivo non valido: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+    spec = _target_spec(target, gamma, y_lo, y_hi)
     folder = _experiment(experiment_id, root)
     try:
         out = fit_profile(folder, target=spec, force=force)
@@ -585,6 +577,22 @@ def fit(
     for d in out.profile.diagnostics:
         label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
         typer.echo(f"{label} [{d.code}]: {d.message_it}")
+
+
+def _target_spec(target: TargetChoice, gamma: float, y_lo: float, y_hi: float) -> "TargetSpec":
+    """The tonal target of ``fit`` and ``compare`` (MATH §6), or exit with the reason."""
+    from printlab.core.target import TargetKind, TargetSpec
+
+    params: dict[str, float] = {}
+    if target == TargetChoice.GAMMA:
+        params = {"gamma": gamma}
+    elif target == TargetChoice.RANGE:
+        params = {"y_lo": y_lo, "y_hi": y_hi}
+    try:
+        return TargetSpec(TargetKind(target.value), params)
+    except ValueError as exc:
+        typer.echo(f"Obiettivo non valido: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def _echo_diagnostics(diagnostics: list) -> None:  # type: ignore[type-arg]
@@ -808,19 +816,19 @@ def proof(
     from printlab.config import proofs_root
     from printlab.io.images import ImageReadError
     from printlab.profiles import ProfileError, find_profile
-    from printlab.proof.run import ProofError, run_proof
+    from printlab.proof.run import run_proof
     from printlab.proof.softproof import LABEL_IT
 
     try:
         loaded = find_profile(profile, experiments=experiments_root(root))
         res = run_proof(photo, loaded, proofs_root(out), sheet=sheet, force=force)
-    except (ProfileError, ProofError, ImageReadError) as exc:
+    except (ProfileError, ExperimentError, ImageReadError, ValueError) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
     lab = res.table.lab
     typer.echo(f"Anteprima: {res.image}")
     typer.echo(
-        f"  colori dal foglio {res.sheet}: carta L* {lab[-1, 0]:.0f}, massimo blu L* "
+        f"  colori misurati in {res.sheet}: carta L* {lab[-1, 0]:.0f}, massimo blu L* "
         f"{lab[0, 0]:.0f} ({len(lab)} gradini); colore della scansione: {res.color_source}"
     )
     typer.echo(LABEL_IT)
@@ -840,6 +848,11 @@ def compare(
     target: Annotated[
         TargetChoice, typer.Option(help="Obiettivo tonale g(p) (MATH §6).")
     ] = TargetChoice.LINEAR,
+    gamma: Annotated[
+        float, typer.Option(help="Per --target gamma: γ < 1 schiarisce i mezzitoni.")
+    ] = 1.0,
+    y_lo: Annotated[float, typer.Option(help="Per --target range: tono più scuro voluto.")] = 0.0,
+    y_hi: Annotated[float, typer.Option(help="Per --target range: tono più chiaro voluto.")] = 1.0,
     out: Annotated[
         Path | None,
         typer.Option(
@@ -852,18 +865,19 @@ def compare(
     """Per i curiosi: più misure negli stessi grafici (fogli, esposizioni, carte). Non cambia
     niente negli esperimenti."""
     from printlab.compare import compare as run_compare
-    from printlab.core.target import TargetKind, TargetSpec
     from printlab.report.html import render_compare
 
+    spec = _target_spec(target, gamma, y_lo, y_hi)
     path = out or Path("confronto.html")
     if path.exists() and not force:
         typer.echo(f"{path} esiste già: usa --force per sovrascriverlo.", err=True)
         raise typer.Exit(code=1)
     try:
-        res = run_compare(sheets, experiments_root(root), TargetSpec(TargetKind(target.value), {}))
+        res = run_compare(sheets, experiments_root(root), spec)
     except ExperimentError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render_compare(res), encoding="utf-8")
     typer.echo(f"Confronto: {path}")
     for s in res.sheets:

@@ -15,6 +15,7 @@ from printlab import __version__
 from printlab.core.color import SRGB_TO_XYZ_D50, srgb_to_linear
 from printlab.experiment import (
     MANIFEST,
+    MAX_VERSION,
     MEASUREMENTS_FILE,
     ExperimentError,
     folder_name,
@@ -27,6 +28,7 @@ from printlab.io.images import read_scan
 from printlab.measure.detect import SheetLocation
 from printlab.measure.run import zones
 from printlab.measure.sample import SamplingError, pixels_in_polygon, roi_polygon
+from printlab.model.layout import SheetLayout
 from printlab.model.measurement import SheetMeasurements
 from printlab.negative.mono import read_mono
 from printlab.profiles import LoadedProfile
@@ -43,6 +45,8 @@ from printlab.proof.softproof import (
 PREVIEW_WIDTH: Final = 1200
 """Long side of the preview, in pixels: enough to judge tones on a screen."""
 NEUTRAL_CHROMA: Final = 2.0
+PAPER_PREFIX: Final = "10_paper_"
+"""Folder of a paper test (``printlab check-paper``), where a derived profile lives."""
 SRGB_ASSUMED: Final = "sRGB (assunto, nessun profilo nella scansione)"
 """Below this Lab chroma on every step the scan carries no colour (a grey or red-only scan)."""
 
@@ -88,14 +92,42 @@ def _to_xyz(rgb: NDArray[np.floating], icc: bytes | None) -> tuple[NDArray[np.fl
     return lin @ SRGB_TO_XYZ_D50.T, SRGB_ASSUMED
 
 
-def color_table(exp_folder: Path, sheet: str) -> tuple[ColorTable, str, list[str]]:
+def _layout_of(exp_folder: Path, meas: SheetMeasurements) -> SheetLayout:
+    """The sheet design the scan was measured against, found by its hash."""
+    for n in range(MAX_VERSION + 1):
+        try:
+            layout = load_layout(exp_folder, f"v{n}")
+        except ExperimentError:
+            continue
+        if layout.design_sha256 == meas.layout_sha256:
+            return layout
+    raise ProofError(f"il foglio misurato ({meas.sheet_id}) non è più nell'esperimento")
+
+
+def measurements_for(loaded: LoadedProfile, exp_folder: Path, sheet: str | None) -> Path:
+    """Where the colours come from: the paper test for a profile derived for a new paper (its
+    own folder), otherwise the chosen or the latest measured sheet of the experiment."""
+    own = loaded.path.resolve().parent
+    if own.name.startswith(PAPER_PREFIX):
+        if sheet is not None:
+            raise ProofError(
+                f"il profilo {loaded.profile.id} è per una carta nuova: i colori vengono dalla "
+                "sua prova della carta, non da un foglio (togli --sheet)"
+            )
+        return own / MEASUREMENTS_FILE
+    sheet = sheet or latest_measured_sheet(exp_folder)
+    return exp_folder / folder_name("measure", sheet) / MEASUREMENTS_FILE
+
+
+def color_table(exp_folder: Path, path: Path) -> tuple[ColorTable, str, list[str]]:
     """Re-read the RGB scan of a measured sheet at its wedge zones (MATH §11): the measurements
     keep only the measurement channel, the colour is in the scan copy."""
-    folder = exp_folder / folder_name("measure", sheet)
-    path = folder / MEASUREMENTS_FILE
     if not path.is_file():
-        raise ProofError(f"{path} non esiste: misura prima il foglio {sheet}.")
-    meas = SheetMeasurements.from_json(path.read_bytes())
+        raise ProofError(f"{path} non esiste: misura prima il foglio.")
+    try:
+        meas = SheetMeasurements.from_json(path.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise ProofError(f"{path} non è un file di misure valido") from exc
     scan_path = Path(meas.scan.path)
     if not scan_path.is_absolute():
         scan_path = exp_folder / scan_path
@@ -105,7 +137,7 @@ def color_table(exp_folder: Path, sheet: str) -> tuple[ColorTable, str, list[str
         raise ProofError(
             "la scansione è in scala di grigi: per l'anteprima a colori serve una scansione RGB."
         )
-    layout = load_layout(exp_folder, sheet)
+    layout = _layout_of(exp_folder, meas)
     loc = SheetLocation(
         homography=np.asarray(meas.detection.homography, dtype=np.float64),
         flipped=meas.detection.flipped,
@@ -168,14 +200,15 @@ def run_proof(
 ) -> ProofResult:
     """Side by side: the photo printed without the curve and with it, in the colours measured
     on the experiment's print; plus a JSON with the colour table and the declared limits."""
-    exp_folder = loaded.path.parent.parent
+    exp_folder = loaded.path.resolve().parent.parent
     if not (exp_folder / MANIFEST).is_file():
         raise ProofError(
             f"il profilo {loaded.profile.id} non sta in un esperimento ({loaded.path}): "
             "l'anteprima usa i colori della stampa da cui è nato"
         )
-    sheet = sheet or latest_measured_sheet(exp_folder)
-    table, source, warnings = color_table(exp_folder, sheet)
+    meas_path = measurements_for(loaded, exp_folder, sheet)
+    table, source, warnings = color_table(exp_folder, meas_path)
+    sheet = meas_path.parent.name
 
     mono = read_mono(photo)
     w, h = mono.size

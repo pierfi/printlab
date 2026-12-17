@@ -73,7 +73,7 @@ def test_proof_writes_preview_and_colour_table(rgb_root: Path, photo: Path, tmp_
     assert "assumo sRGB" in res.output
     folder = tmp_path / "narciso_cal-01-v0"
     record = json.loads((folder / "narciso_cal-01-v0_anteprima.json").read_text())
-    assert record["sheet"] == "v0"
+    assert record["sheet"] == "06_profile_v0"
     assert len(record["limits"]) >= 5
     lab = np.array(record["color_table"]["lab_d50"])
     assert record["color_table"]["p_written"][0] == 0
@@ -101,3 +101,25 @@ def test_proof_refuses_to_overwrite(rgb_root: Path, photo: Path, tmp_path: Path)
     again = run(*args)
     assert again.exit_code == 1
     assert "--force" in again.output
+
+
+def test_proof_with_a_relative_profile_path(
+    rgb_root: Path, photo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(rgb_root / "CAL-01" / "06_profile_v0")
+    res = run("proof", str(photo), "--profile", "profile.json", "--out", str(tmp_path))
+    assert res.exit_code == 0, res.output
+
+
+def test_a_paper_profile_takes_the_colours_of_its_paper_test(rgb_root: Path) -> None:
+    from printlab.profiles import load_profile
+    from printlab.proof.run import ProofError, measurements_for
+
+    exp = rgb_root / "CAL-01"
+    paper = exp / "10_paper_canson"
+    paper.mkdir()
+    (paper / "profile.json").write_bytes((exp / "06_profile_v0" / "profile.json").read_bytes())
+    loaded = load_profile(paper / "profile.json")
+    assert measurements_for(loaded, exp, None) == paper / "measurements.json"
+    with pytest.raises(ProofError, match="carta nuova"):
+        measurements_for(loaded, exp, "v0")
