@@ -13,7 +13,15 @@ DEFAULT_SPACE: MeasurementSpace = "red"  # D5, R-06
 DEFAULT_TARGET: TargetSpec = LINEAR  # D5, R-06
 
 EXPERIMENTS_ENV = "PRINTLAB_EXPERIMENTS"
+DATA_ENV = "PRINTLAB_DATA"
 DEFAULT_DATA_DIR = Path("~/printlab-data")  # D6
+
+
+def data_root() -> Path:
+    """The user's data folder: ``$PRINTLAB_DATA`` or ``~/printlab-data`` (D6). The default
+    folders of experiments, negatives, exports and previews live inside it."""
+    env = os.environ.get(DATA_ENV)
+    return Path(env).expanduser() if env else DEFAULT_DATA_DIR.expanduser()
 
 
 def experiments_root(override: Path | None = None) -> Path:
@@ -24,7 +32,7 @@ def experiments_root(override: Path | None = None) -> Path:
     env = os.environ.get(EXPERIMENTS_ENV)
     if env:
         return Path(env).expanduser()
-    return (DEFAULT_DATA_DIR / "experiments").expanduser()
+    return data_root() / "experiments"
 
 
 NEGATIVES_ENV = "PRINTLAB_NEGATIVES"
@@ -39,7 +47,7 @@ def negatives_root(override: Path | None = None) -> Path:
     env = os.environ.get(NEGATIVES_ENV)
     if env:
         return Path(env).expanduser()
-    return (DEFAULT_DATA_DIR / "negatives").expanduser()
+    return data_root() / "negatives"
 
 
 EXPORTS_ENV = "PRINTLAB_EXPORTS"
@@ -53,7 +61,7 @@ def exports_root(override: Path | None = None) -> Path:
     env = os.environ.get(EXPORTS_ENV)
     if env:
         return Path(env).expanduser()
-    return (DEFAULT_DATA_DIR / "exports").expanduser()
+    return data_root() / "exports"
 
 
 PROOFS_ENV = "PRINTLAB_PROOFS"
@@ -67,7 +75,7 @@ def proofs_root(override: Path | None = None) -> Path:
     env = os.environ.get(PROOFS_ENV)
     if env:
         return Path(env).expanduser()
-    return (DEFAULT_DATA_DIR / "anteprime").expanduser()
+    return data_root() / "anteprime"
 
 
 def max_input_pixels(override: int | None = None) -> int:

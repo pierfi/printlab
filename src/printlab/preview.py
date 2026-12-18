@@ -3,11 +3,14 @@
 Measurements and files never use these views: they always work on the full-resolution data.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Final
 
 import cv2
 import numpy as np
 from numpy.typing import NDArray
+from PIL import Image, ImageDraw
 
 from printlab.core.units import MAX_8BIT, MAX_16BIT, PREVIEW_MAX_SIDE, preview_size
 from printlab.io.images import read_photo, read_scan
@@ -89,3 +92,25 @@ def scan_preview(
     data = read_scan(path, max_pixels).data
     h, w = data.shape[:2]
     return preview8(data, max_side), (w, h)
+
+
+MARK_COLORS: Final = ((230, 0, 0), (0, 150, 0), (0, 90, 230), (200, 0, 200))
+"""Colours of the marked points, in order (top-left, top-right, bottom-right, bottom-left)."""
+
+
+def mark_points(
+    img: NDArray[np.uint8], points: Sequence[tuple[float, float]], scale: tuple[float, float]
+) -> NDArray[np.uint8]:
+    """A copy of an 8-bit view (gray or RGB) with numbered crosses at ``points``, given in pixels
+    of the file; ``scale = (w/W, h/H)`` maps them onto the view. For the eye only."""
+    rgb = Image.fromarray(img).convert("RGB")
+    draw = ImageDraw.Draw(rgb)
+    arm = max(6, round(max(rgb.size) / 80))
+    for i, (x, y) in enumerate(points):
+        # inverse of MATH §14.3 with x0 = 0: shown position of a file pixel centre
+        u, v = (x + 0.5) * scale[0] - 0.5, (y + 0.5) * scale[1] - 0.5
+        color = MARK_COLORS[i % len(MARK_COLORS)]
+        draw.line([(u - arm, v), (u + arm, v)], fill=color, width=2)
+        draw.line([(u, v - arm), (u, v + arm)], fill=color, width=2)
+        draw.text((u + arm / 2 + 2, v + arm / 2 + 2), str(i + 1), fill=color)
+    return np.asarray(rgb)

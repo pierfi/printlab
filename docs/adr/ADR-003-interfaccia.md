@@ -10,7 +10,7 @@ L'utente lavora in WSL2 e apre le pagine nel browser di Windows. Lo strumento de
 
 - **Streamlit `>=1.67,<2`**, dipendenza normale del pacchetto.
 - **Avvio**: `printlab ui` lancia `python -m streamlit run src/printlab/ui/app.py` in un sottoprocesso, con le opzioni passate sempre come flag. I flag prevalgono su ogni `config.toml` dell'utente:
-  `--server.address=127.0.0.1 --server.port=<porta> --server.headless=true --browser.gatherUsageStats=false --server.showEmailPrompt=false --browser.serverAddress=127.0.0.1 --server.allowedHosts=127.0.0.1,localhost --server.fileWatcherType=none --client.toolbarMode=viewer`.
+  `--server.address=127.0.0.1 --server.port=<porta> --server.headless=true --browser.gatherUsageStats=false --server.showEmailPrompt=false --browser.serverAddress=127.0.0.1 --server.allowedHosts=127.0.0.1 --server.allowedHosts=localhost --server.fileWatcherType=none --client.toolbarMode=viewer`.
   L'URL `http://127.0.0.1:<porta>` viene stampato. Con `--open`, in WSL lo apre `explorer.exe`.
 - **Nessuna logica nell'interfaccia**: le pagine chiamano le funzioni che usa la CLI (`experiment`, `verification`, `negative.make`, `export.run`, `proof.run`, `compare`). Le scritture passano solo da queste funzioni; un test statico lo controlla.
 - **Nessun upload**: i file si scelgono da un elenco ordinato della cartella degli esperimenti, o scrivendo un percorso. Gli originali non si toccano: li copiano i moduli, come da CLI.

@@ -143,3 +143,14 @@ def test_check_corners_accepts_four_points() -> None:
 def test_check_corners_rejects(points: list[float], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         check_corners(points, 100, 80)
+
+
+def test_mark_points_draws_at_the_shown_position() -> None:
+    from printlab.preview import mark_points
+
+    img = np.zeros((100, 200), dtype=np.uint8)
+    out = mark_points(img, [(399.5, 99.5)], (0.5, 0.5))  # file 400 x 200, shown at half size
+    assert out.shape == (100, 200, 3)
+    assert out[49:51, 190:200].any()  # cross centred at (199.5, 49.5), MATH §14.3 inverted
+    assert not out[:30, :150].any()
+    assert not img.any()  # the input is untouched

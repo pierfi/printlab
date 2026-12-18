@@ -131,6 +131,7 @@ def write_sample_photo(
     if out.exists() and not force:
         raise FileExistsError(f"{out} esiste già: usa --force per sovrascriverlo.")
     img = sample_photo(width, height)
+    out.parent.mkdir(parents=True, exist_ok=True)
     write_tiff(out, to_uint16(img), ppi, software=f"Print Lab {__version__}")
     return out
 

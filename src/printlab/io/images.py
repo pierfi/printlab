@@ -100,6 +100,15 @@ def tiff_info(path: Path) -> TiffInfo:
         )
 
 
+def scan_ppi(path: Path) -> tuple[float, float] | None:
+    """The resolution a TIFF declares, read from its tags only; unreadable files raise
+    :class:`ImageReadError` with a message in Italian."""
+    try:
+        return tiff_info(path).ppi
+    except (tifffile.TiffFileError, OSError, ValueError, IndexError) as exc:
+        raise ImageReadError(f"{path.name}: TIFF illeggibile o danneggiato ({exc})") from exc
+
+
 def read_tiff(path: Path, max_pixels: int = MAX_INPUT_PIXELS) -> NDArray[np.generic]:
     """Read the first page of a TIFF as stored (dtype preserved). The size is checked on the
     header, before any pixel is decoded (R-16: compressed "decompression bombs")."""

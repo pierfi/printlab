@@ -24,7 +24,7 @@ Teoria: [`docs/teoria/14-vedere-a-schermo.md`](../teoria/14-vedere-a-schermo.md)
   - I flag da riga di comando prevalgono su ogni `config.toml` e sulle variabili d'ambiente ([opzioni](https://docs.streamlit.io/develop/concepts/configuration/options)).
 - **Indirizzo di ascolto**:
   - per default `server.address` ascolta su tutte le interfacce;
-  - `server.allowedHosts` (lista, vuota per default = qualunque `Host`) protegge dal DNS rebinding.
+  - `server.allowedHosts` (lista, vuota per default = qualunque `Host`) protegge dal DNS rebinding sulle connessioni WebSocket. Da riga di comando ogni valore vuole un flag a sé (verificato all'avvio reale: con `127.0.0.1,localhost` il server rifiuta anche le connessioni legittime con 403).
 - **WSL2** ([wsl-config](https://learn.microsoft.com/en-us/windows/wsl/wsl-config), [networking](https://learn.microsoft.com/en-us/windows/wsl/networking)):
   - `localhostForwarding` (attivo per default, modo NAT) rende raggiungibili da Windows su `localhost:porta` le porte aperte in WSL su localhost o su tutte le interfacce;
   - in modo `mirrored` Windows e WSL condividono `127.0.0.1`;
@@ -56,7 +56,7 @@ Teoria: [`docs/teoria/14-vedere-a-schermo.md`](../teoria/14-vedere-a-schermo.md)
 ## Decisione e motivazione
 
 In sintesi (dettagli in ADR-003):
-- `printlab ui` avvia Streamlit in un sottoprocesso con tutte le opzioni di sicurezza passate come flag: ascolto su `127.0.0.1`, headless, statistiche spente, niente richiesta di email, `allowedHosts` limitato a `127.0.0.1,localhost`, nessun watcher di file.
+- `printlab ui` avvia Streamlit in un sottoprocesso con tutte le opzioni di sicurezza passate come flag: ascolto su `127.0.0.1`, headless, statistiche spente, niente richiesta di email, `allowedHosts` limitato a `127.0.0.1` e `localhost` (un flag per valore: con la virgola diventerebbero un solo nome), nessun watcher di file.
 - Niente upload: i file si scelgono per percorso.
 - Le anteprime a 8 bit le calcola il tool (MATH §14), non Streamlit.
 - Per i 4 punti un piccolo componente v2 nel repo, con 8 campi numerici di riserva.

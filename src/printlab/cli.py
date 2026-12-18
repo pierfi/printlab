@@ -1060,3 +1060,32 @@ def basetime(
         raise typer.Exit(code=1)
     else:
         typer.echo("Per scriverlo nel manifest: rilancia con --save --force.")
+
+
+@app.command()
+def ui(
+    port: Annotated[int, typer.Option(help="Porta locale dell'interfaccia.")] = 8501,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="In WSL apre l'indirizzo nel browser di Windows."),
+    ] = False,
+    root: RootOption = None,
+) -> None:
+    """Interfaccia nel browser (Streamlit), solo su questo computer: niente rete, niente
+    statistiche d'uso. Ctrl+C la chiude."""
+    from printlab.ui.launch import open_in_windows, run, streamlit_args, url
+
+    try:
+        streamlit_args(port)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    address = url(port)
+    typer.echo(f"Print Lab: apri {address} nel browser (Ctrl+C per chiudere).")
+    typer.echo(f"Esperimenti: {experiments_root(root)}")
+
+    def open_when_ready() -> None:
+        if not open_in_windows(address):
+            typer.echo("Non riesco ad aprire il browser da qui: copia l'indirizzo.", err=True)
+
+    raise typer.Exit(code=run(port, root, open_when_ready if open_browser else None))
