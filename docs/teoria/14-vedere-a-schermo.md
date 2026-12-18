@@ -94,7 +94,7 @@ Il browser non sa dove si è cliccato dentro il pixel mostrato: il punto vero pu
 e_px = ½ · W / w_d          e_mm = 25,4 · e_px / dpi
 ```
 
-Con l'A4 a 600 dpi mostrato a 1000 px: `e_px = ½ · 4,961 = 2,48` px, cioè `e_mm = 0,105` mm, un decimo di millimetro. Per affinare, dopo ogni clic l'interfaccia mostra un **ritaglio a piena risoluzione** attorno al punto: lì `W / w_d = 1` e l'errore scende a mezzo pixel della scansione, `25,4 · 0,5 / 600 = 0,021` mm. La formula è la stessa, con `(x₀, y₀)` uguale all'angolo del ritaglio.
+Con l'A4 a 600 dpi mostrato a 1000 px: `e_px = ½ · 4,961 = 2,48` px, cioè `e_mm = 0,105` mm, un decimo di millimetro. Per affinare, dopo ogni clic l'interfaccia mostra un **ritaglio a piena risoluzione** attorno al punto: 81 × 81 pixel della scansione mostrati larghi 240 px, cioè ingranditi circa 3 volte. Lì `W / w_d = 81 / 240 ≈ 0,34`, meno di 1: il clic è più fine di un pixel della scansione, e l'errore resta sotto mezzo pixel, `25,4 · 0,5 / 600 = 0,021` mm (la linea "1:1" della figura è questo limite). A quel punto conta più quanto bene l'occhio trova il centro del marker che la precisione del clic. La formula è la stessa, con `(x₀, y₀)` uguale all'angolo del ritaglio.
 
 ### L'ordine dei 4 centri
 
