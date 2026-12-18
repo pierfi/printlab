@@ -27,7 +27,8 @@ class FileFormat(PrintlabModel):
 class Chain(PrintlabModel):
     """The fixed chain of step 1 (Notion 06). ``None`` means "not filled in yet"."""
 
-    lab: str | None = "Bottega Fine Art"
+    lab: str | None = None
+    """The lab that prints the film and scans the prints, as the user writes it in step 1."""
     printer: str | None = None
     film: str | None = None
     driver_settings: str | None = None

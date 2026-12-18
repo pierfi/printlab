@@ -18,6 +18,7 @@ from printlab.sim.chain import shape_drift, soft_paper
 pytestmark = pytest.mark.e2e
 
 CHAIN = {
+    "lab": "laboratorio di prova",
     "printer": "Epson P900",
     "film": "Pictorico OHP",
     "driver_settings": "nessuna gestione colore",

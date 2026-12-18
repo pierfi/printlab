@@ -90,7 +90,7 @@
               "type": "null"
             }
           ],
-          "default": "Bottega Fine Art",
+          "default": null,
           "title": "Lab"
         },
         "paper": {

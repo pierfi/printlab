@@ -106,7 +106,7 @@ Stato: aperta | chiusa · Data · Milestone bloccate
 **Perché.** La misura viene da uno scanner che non controlliamo. Dobbiamo sapere cosa contengono i numeri del file.
 
 **Domande.**
-1. Che scanner usa Bottega Fine Art e con che software? È possibile disattivare tutte le correzioni e salvare a 16 bit per canale?
+1. Che scanner usa il laboratorio e con che software? È possibile disattivare tutte le correzioni e salvare a 16 bit per canale?
 2. Con "nessuna gestione del colore", i valori salvati sono lineari o codificati in gamma? Viene incorporato un profilo ICC?
 3. Conviene inserire in ogni scansione una **carta grigia di riferimento** a densità note (tipo scala di grigi fotografica in riflessione)? Quale, quanto costa, con che densità? Come si usa per linearizzare lo scanner (densità di riflessione, `L*`)?
 4. Il canale rosso dà davvero più gamma utile della luminanza per la cianotipia? (CyanoLUT dichiara circa il 49 % in più: verificare sul simulatore e poi su una scansione reale.)
