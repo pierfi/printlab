@@ -73,7 +73,24 @@ uv run printlab sheet CAL-01 --profile cal-01-v0    # passo 7a: scala e foto di 
 uv run printlab negative foto.tif --profile cal-01-v0 --size-cm 13 18   # negativo di una foto
 ```
 
-Gli esperimenti stanno fuori dal repository, in `~/printlab-data/experiments/` (o `$PRINTLAB_EXPERIMENTS`). Per provare senza foto reali: `uv run printlab sample-photo foto-prova.tif` genera una foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso), utilizzabile per esempio con `printlab sheet CAL-01 --photo foto-prova.tif`.
+Gli esperimenti stanno fuori dal repository, in `~/printlab-data/experiments/` (o `$PRINTLAB_EXPERIMENTS`; `$PRINTLAB_DATA` sposta tutta la cartella dei dati). Per provare senza foto reali: `uv run printlab sample-photo foto-prova.tif` genera una foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso), utilizzabile per esempio con `printlab sheet CAL-01 --photo foto-prova.tif`.
+
+## Interfaccia
+
+```bash
+uv run printlab ui            # poi apri http://127.0.0.1:8501 nel browser di Windows
+uv run printlab ui --open     # in WSL apre il browser da sé, appena il server risponde
+```
+
+Le stesse operazioni della CLI in sei pagine: **Esperimenti** (crea, catena, passi, note, file), **Foglio**, **Misura** (overlay e, se i marker non si leggono, 4 clic sui centri con affinamento su un ritaglio a piena risoluzione), **Curva** (fit, verifica, raffinamento, promozione), **Negativo**, **Profili** (esportazioni, anteprima di stampa, confronti). L'interfaccia non ha logica propria: chiama i moduli che usa la CLI, e i file che scrive sono gli stessi.
+
+- Ascolta solo su `127.0.0.1`: da WSL il browser di Windows la raggiunge, la rete locale no.
+- Niente telemetria e nessuna risorsa remota: le statistiche d'uso di Streamlit sono spente da riga di comando, qualunque cosa dica un `config.toml`.
+- Le anteprime sono a 8 bit e ridotte (al più 1400 px di lato): servono a vedere, mai a misurare. I file a 16 bit restano su disco ([capitolo 14](docs/teoria/14-vedere-a-schermo.md)).
+- Si chiude con Ctrl+C nel terminale.
+- La cartella dei dati è `~/printlab-data` (o `$PRINTLAB_DATA`); `--root` o `$PRINTLAB_EXPERIMENTS` indicano un'altra cartella di esperimenti.
+
+Restano solo da riga di comando la prova a strisce (`basetime`) e il controllo della carta (`check-paper`).
 
 ## Documentazione
 
