@@ -4,6 +4,7 @@ Writes into ``<out>/<profile id>/``: the chosen formats, ``LEGGIMI.txt`` and
 ``<profile id>.export.json``. Existing files are replaced only with ``force``.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -32,6 +33,31 @@ GROUPS: Final[dict[str, tuple[ExportFormat, ...]]] = {
     "gimp": ("gimp-3", "gimp-2.10"),
     "csv": ("csv-lut", "csv-readings"),
 }
+
+
+def formats_for(groups: Sequence[str]) -> tuple[ExportFormat, ...]:
+    """The formats of the chosen groups (``acv``, ``cube``, ``gimp``, ``csv``, or ``all``), in
+    the fixed order of :data:`GROUPS`."""
+    unknown = sorted(set(groups) - {*GROUPS, "all"})
+    if unknown:
+        raise ExportError(f"formato sconosciuto: {', '.join(unknown)}")
+    chosen = list(GROUPS) if "all" in groups else [g for g in GROUPS if g in groups]
+    return tuple(f for g in chosen for f in GROUPS[g])
+
+
+def file_detail(f: ExportedFile) -> str:
+    """How far an exported file is from the curve, in words (MATH §10); empty if exact."""
+    if f.error is None:
+        detail = ""
+    elif f.error_unit == "levels-8bit":
+        detail = f" (distanza dalla curva {f.error:.2f} livelli su 255, {f.points} punti)"
+    else:
+        detail = f" (distanza dalla curva {f.error:.0f} codici a 16 bit)"
+    if f.print_error is not None:
+        detail = f"{detail[:-1]}; sulla stampa al massimo {f.print_error:.3f} di tono)"
+    return detail.strip()
+
+
 ONE_LEVEL_16: Final = 257.0
 """One level of 8 bits in 16-bit codes: above it a ``.cube`` gets a warning (MATH §10.3)."""
 ACV_WARN_LEVELS: Final = 1.0

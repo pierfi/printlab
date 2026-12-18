@@ -11,16 +11,16 @@ import typer
 from printlab.config import experiments_root
 from printlab.experiment import (
     ExperimentError,
-    corrected_sheet_version,
+    create_experiment,
+    experiment_folder,
     fit_profile,
     generate_labcard,
     generate_sheet,
-    load_manifest,
     measure_scan,
     measured_sheet,
 )
 from printlab.model.common import Process
-from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
+from printlab.model.experiment import EXPERIMENT_ID_PATTERN
 from printlab.version import __version__
 
 if TYPE_CHECKING:
@@ -97,30 +97,14 @@ def init(
     ] = None,
 ) -> None:
     """Passo 1: crea la cartella dell'esperimento e un manifest.json da compilare con la catena."""
-    if not re.fullmatch(EXPERIMENT_ID_PATTERN, experiment_id):
-        typer.echo(
-            f"Nome non valido: '{experiment_id}'. Usa lettere, cifre, '-' o '_' (es. CAL-01).",
-            err=True,
-        )
-        raise typer.Exit(code=2)
-    folder = experiments_root(root) / experiment_id
-    if folder.exists():
-        typer.echo(
-            f"La cartella {folder} esiste già: non la sovrascrivo. Scegli un altro nome.",
-            err=True,
-        )
-        raise typer.Exit(code=1)
-    manifest = ExperimentManifest(
-        id=experiment_id,
-        created=datetime.now().astimezone().replace(microsecond=0),
-        tool_version=__version__,
-        process=_PROCESS_MAP[process],
-    )
-    folder.mkdir(parents=True)
-    path = folder / "manifest.json"
-    path.write_text(manifest.to_json(), encoding="utf-8")
+    try:
+        folder, manifest = create_experiment(experiment_id, _PROCESS_MAP[process], root)
+    except ExperimentError as exc:
+        invalid = not re.fullmatch(EXPERIMENT_ID_PATTERN, experiment_id)
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2 if invalid else 1) from exc
     missing = ", ".join(manifest.chain.missing_fields())
-    typer.echo(f"Creato {path}")
+    typer.echo(f"Creato {folder / 'manifest.json'}")
     typer.echo(f"Da compilare nella sezione 'chain' (passo 1): {missing}.")
 
 
@@ -151,11 +135,11 @@ class CardChoice(StrEnum):
 
 
 def _experiment(experiment_id: str, root: Path | None) -> Path:
-    folder = experiments_root(root) / experiment_id
-    if not folder.is_dir():
-        typer.echo(f"Esperimento non trovato: {folder}. Crealo con 'printlab init'.", err=True)
-        raise typer.Exit(code=1)
-    return folder
+    try:
+        return experiment_folder(experiment_id, root)
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
 
 
 RootOption = Annotated[
@@ -254,12 +238,7 @@ def sheet(
     try:
         out = generate_sheet(
             folder,
-            version=(
-                "v0"
-                if loaded is None
-                else sheet_version
-                or corrected_sheet_version(load_manifest(folder).id, loaded.profile.id)
-            ),
+            version=sheet_version,
             photo=photo,
             profile=loaded,
             ppi=ppi,
@@ -574,48 +553,25 @@ def fit(
         f"gradini distinguibili {f.measured.separable}/{f.measured.intervals}; "
         f"gamma utile {f.usable_range:.2f}."
     )
-    for d in out.profile.diagnostics:
-        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
-        typer.echo(f"{label} [{d.code}]: {d.message_it}")
+    _echo_diagnostics(out.profile.diagnostics)
 
 
 def _target_spec(target: TargetChoice, gamma: float, y_lo: float, y_hi: float) -> "TargetSpec":
     """The tonal target of ``fit`` and ``compare`` (MATH §6), or exit with the reason."""
-    from printlab.core.target import TargetKind, TargetSpec
+    from printlab.core.target import make_target
 
-    params: dict[str, float] = {}
-    if target == TargetChoice.GAMMA:
-        params = {"gamma": gamma}
-    elif target == TargetChoice.RANGE:
-        params = {"y_lo": y_lo, "y_hi": y_hi}
     try:
-        return TargetSpec(TargetKind(target.value), params)
+        return make_target(target.value, gamma=gamma, y_lo=y_lo, y_hi=y_hi)
     except ValueError as exc:
         typer.echo(f"Obiettivo non valido: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
 
 def _echo_diagnostics(diagnostics: list) -> None:  # type: ignore[type-arg]
+    from printlab.report.html import SEVERITY_LABEL
+
     for d in diagnostics:
-        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
-        typer.echo(f"{label} [{d.code}]: {d.message_it}")
-
-
-OUTCOME_IT = {
-    "accepted": "VERIFICA SUPERATA",
-    "refine": "DA RAFFINARE",
-    "recheck-exposure": "RICONTROLLA L'ESPOSIZIONE",
-    "keep": "LA CURVA REGGE",
-    "new-calibration": "SERVE UNA CALIBRAZIONE NUOVA",
-}
-NEXT_STEP_IT = {
-    "accepted": "Guarda la foto di prova corretta; se ti convince: printlab promote {profile} "
-    "--photo-ok",
-    "refine": "printlab refine {exp} --sheet {sheet}, poi printlab sheet {exp} --profile "
-    "<nuovo profilo>",
-    "recheck-exposure": "Rifai il tempo base (passo 3) e controlla lampada, distanza, carta, "
-    "chimica; la curva non va toccata.",
-}
+        typer.echo(f"{SEVERITY_LABEL[d.severity]} [{d.code}]: {d.message_it}")
 
 
 @app.command()
@@ -640,7 +596,7 @@ def verify(
 ) -> None:
     """Passo 9b: confronta la stampa corretta con la prima e decide: accettare, raffinare o
     ricontrollare l'esposizione."""
-    from printlab.verification import verify_experiment
+    from printlab.verification import NEXT_STEP_IT, OUTCOME_IT, verify_experiment
 
     folder = _experiment(experiment_id, root)
     try:
@@ -766,13 +722,11 @@ def export(
     """La curva del profilo per altri programmi: Photoshop (.acv), GIMP, LUT .cube, CSV. Sempre
     la curva sul positivo, da applicare prima di invertire."""
     from printlab.config import exports_root
-    from printlab.export.run import GROUPS, ExportError, export_profile
+    from printlab.export.run import ExportError, export_profile, file_detail, formats_for
     from printlab.profiles import ProfileError, find_profile
 
-    chosen = [c.value for c in (format_ or [ExportChoice.all])]
-    groups = list(GROUPS) if "all" in chosen else [g for g in GROUPS if g in chosen]
-    formats = tuple(f for g in groups for f in GROUPS[g])
     try:
+        formats = formats_for([c.value for c in (format_ or [ExportChoice.all])])
         loaded = find_profile(profile, experiments=experiments_root(root))
         res = export_profile(loaded, out_dir=exports_root(out), formats=formats, force=force)
     except (ProfileError, ExportError) as exc:
@@ -780,15 +734,8 @@ def export(
         raise typer.Exit(code=1) from exc
     typer.echo(f"Esportazione: {res.folder}")
     for f in res.manifest.files:
-        if f.error is None:
-            detail = ""
-        elif f.error_unit == "levels-8bit":
-            detail = f" (distanza dalla curva {f.error:.2f} livelli su 255, {f.points} punti)"
-        else:
-            detail = f" (distanza dalla curva {f.error:.0f} codici a 16 bit)"
-        if f.print_error is not None:
-            detail = f"{detail[:-1]}; sulla stampa al massimo {f.print_error:.3f} di tono)"
-        typer.echo(f"  {f.name}{detail}")
+        detail = file_detail(f)
+        typer.echo(f"  {f.name}{' ' + detail if detail else ''}")
     typer.echo("Applica la curva al positivo, poi inverti e rifletti: istruzioni in LEGGIMI.txt.")
     for w in res.manifest.warnings:
         typer.echo(f"Attenzione: {w}")
@@ -913,7 +860,7 @@ def check_paper_cmd(
 ) -> None:
     """E se cambio carta? La curva regge se la scala corretta, stampata sulla carta nuova, sale
     ancora regolare; altrimenti serve una calibrazione nuova."""
-    from printlab.verification import check_paper_experiment
+    from printlab.verification import OUTCOME_IT, check_paper_experiment
 
     folder = _experiment(experiment_id, root)
     try:
@@ -950,19 +897,16 @@ def sample_photo_cmd(
 ) -> None:
     """Foto di prova sintetica (cielo, sole, alberi in ombra, erba, un narciso): per prove,
     demo e documentazione, al posto di una foto reale."""
-    from printlab.core.units import to_uint16
-    from printlab.io.images import write_tiff
-    from printlab.sim.photo import sample_photo
+    from printlab.sim.photo import write_sample_photo
 
-    if out.exists() and not force:
-        typer.echo(f"{out} esiste già: usa --force per sovrascriverlo.", err=True)
-        raise typer.Exit(code=1)
     try:
-        img = sample_photo(width, height)
+        write_sample_photo(out, width, height, ppi, force=force)
+    except FileExistsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
     except ValueError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=2) from exc
-    write_tiff(out, to_uint16(img), ppi, software=f"Print Lab {__version__}")
     typer.echo(f"Scritto {out}: {width} × {height} px, RGB 16 bit, {ppi} ppi")
 
 
@@ -1092,9 +1036,7 @@ def basetime(
     )
     strips = sorted((b for b in rec.bands if b.time_s is not None), key=lambda b: b.time_s or 0)
     typer.echo("  " + "  ".join(f"{format_time(b.time_s or 0)}: d={b.d:.3f}" for b in strips))
-    for d in rec.diagnostics:
-        label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
-        typer.echo(f"{label} [{d.code}]: {d.message_it}")
+    _echo_diagnostics(rec.diagnostics)
     if any(d.code.startswith("PHOTO_") and d.severity != "info" for d in rec.diagnostics):
         typer.echo(f"Come rifare la foto: {SHOOTING_IT}")
     typer.echo(f"Anteprima da controllare: {out.preview}")

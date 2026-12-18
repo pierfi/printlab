@@ -11,7 +11,7 @@ from typing import Any, Literal, cast
 
 import cv2
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
 from printlab.model.layout import SheetLayout
 from printlab.targets.markers import MARKER_IDS, SHEET_MARKER_IDS, dictionary, version_of_marker
@@ -148,6 +148,31 @@ def locate_sheet(gray: NDArray[np.generic], dpi: float, layout: SheetLayout) -> 
         method="aruco",
         scale_ratio=_scale_ratio(hom, layout, dpi),
     )
+
+
+def check_corners(points: ArrayLike, width: int, height: int) -> NDArray[np.float64]:
+    """The 4 manual marker centres as a (4, 2) array, after checking that they are finite, inside
+    the scan (pixel centres, MATH §14.3) and distinct. Raises ``ValueError`` in Italian."""
+    pts = np.asarray(points, dtype=np.float64)
+    if pts.size != 8:
+        raise ValueError(f"servono esattamente 4 punti (x, y), non {pts.size / 2:g}")
+    pts = pts.reshape(4, 2)
+    if not np.all(np.isfinite(pts)):
+        raise ValueError("i punti devono essere numeri finiti")
+    outside = [
+        i + 1
+        for i, (x, y) in enumerate(pts)
+        if not (-0.5 <= x <= width - 0.5 and -0.5 <= y <= height - 0.5)
+    ]
+    if outside:
+        raise ValueError(
+            f"punti fuori dalla scansione ({width} × {height} px): "
+            + ", ".join(str(i) for i in outside)
+        )
+    gaps = np.linalg.norm(pts[:, None, :] - pts[None, :, :], axis=2)
+    if np.min(gaps[np.triu_indices(4, 1)]) < 1.0:
+        raise ValueError("due punti coincidono: indica i centri di 4 marker diversi")
+    return pts
 
 
 def locate_from_corners(

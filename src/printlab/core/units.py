@@ -108,3 +108,42 @@ def to_uint8_ordered_dither(img: ArrayLike) -> NDArray[np.uint8]:
     near = np.round(scaled)
     scaled = np.where(np.abs(scaled - near) < 1e-9, near, scaled)
     return np.clip(np.floor(scaled + tiles), 0, MAX_8BIT).astype(np.uint8)
+
+
+PREVIEW_MAX_SIDE = 1400
+"""Long side of on-screen previews (MATH §14.1): below the 1460 px where Streamlit resamples."""
+
+
+def preview_size(width: int, height: int, max_side: int = PREVIEW_MAX_SIDE) -> tuple[int, int]:
+    """Size ``(w, h)`` of a preview whose long side is at most ``max_side`` (MATH §14.1):
+    ``k = max(1, max(W, H) / L)``, ``w = round(W / k)``, ``h = round(H / k)``, never enlarged."""
+    if width < 1 or height < 1:
+        raise ValueError(f"image size must be positive, got {width} × {height}")
+    if max_side < 1:
+        raise ValueError(f"max_side must be positive, got {max_side}")
+    k = max(1.0, max(width, height) / max_side)
+    return max(1, _round_half_up(width / k)), max(1, _round_half_up(height / k))
+
+
+def display_to_full(
+    xd: float,
+    yd: float,
+    shown: tuple[float, float],
+    region: tuple[float, float],
+    origin: tuple[float, float] = (0.0, 0.0),
+) -> tuple[float, float]:
+    """A click at ``(xd, yd)`` on an image shown at ``shown = (w_d, h_d)`` px, which represents
+    a region of the file ``region = (W, H)`` px starting at ``origin = (x0, y0)``, in pixel
+    coordinates of the file (MATH §14.3, pixel centres): ``x = x0 + (xd + ½)·W/w_d − ½``."""
+    (wd, hd), (w, h), (x0, y0) = shown, region, origin
+    if wd <= 0 or hd <= 0 or w <= 0 or h <= 0:
+        raise ValueError("sizes must be positive")
+    return x0 + (xd + 0.5) * w / wd - 0.5, y0 + (yd + 0.5) * h / hd - 0.5
+
+
+def click_error_mm(region_width: float, shown_width: float, dpi: float) -> float:
+    """Uncertainty of one click, half a shown pixel, in mm of the scan (MATH §14.4):
+    ``e_mm = 25,4 · (½ · W / w_d) / dpi``."""
+    if region_width <= 0 or shown_width <= 0 or dpi <= 0:
+        raise ValueError("sizes and dpi must be positive")
+    return MM_PER_INCH * 0.5 * region_width / shown_width / dpi

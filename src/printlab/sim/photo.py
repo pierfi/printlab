@@ -6,6 +6,7 @@ detail) and a daffodil in the foreground (yellow and orange, for the mono mixer 
 Deterministic: the same size always gives the same image.
 """
 
+from pathlib import Path
 from typing import Final
 
 import cv2
@@ -111,6 +112,27 @@ def sample_photo(width: int = DEFAULT_SIZE[0], height: int = DEFAULT_SIZE[1]) ->
     # a little sensor noise, so that flat areas are not perfectly flat
     img += 0.004 * rng.standard_normal(img.shape, dtype=np.float32)
     return np.clip(img, 0, 1).astype(np.float32)
+
+
+def write_sample_photo(
+    out: Path,
+    width: int = DEFAULT_SIZE[0],
+    height: int = DEFAULT_SIZE[1],
+    ppi: int = 300,
+    *,
+    force: bool = False,
+) -> Path:
+    """Write :func:`sample_photo` as an RGB 16-bit TIFF, the stand-in for a real photo in demos
+    and docs. Raises ``FileExistsError`` unless ``force``, ``ValueError`` for a bad size."""
+    from printlab.core.units import to_uint16
+    from printlab.io.images import write_tiff
+    from printlab.version import __version__
+
+    if out.exists() and not force:
+        raise FileExistsError(f"{out} esiste già: usa --force per sovrascriverlo.")
+    img = sample_photo(width, height)
+    write_tiff(out, to_uint16(img), ppi, software=f"Print Lab {__version__}")
+    return out
 
 
 def to_gray(rgb: F32) -> F32:

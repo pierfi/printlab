@@ -350,18 +350,21 @@ class Scan:
         return self.data if self.data.ndim == 2 else self.data[:, :, 0]
 
 
-def read_scan(path: Path) -> Scan:
+def read_scan(path: Path, max_pixels: int | None = None) -> Scan:
     """Read a measurement scan (TIFF, 8 or 16 bit, gray or RGB) without converting it.
 
     tifffile keeps 16-bit RGB intact (R-09); the file itself is only read, never written.
+    ``max_pixels``: default ``$PRINTLAB_MAX_PIXELS`` or :data:`MAX_INPUT_PIXELS` (R-16).
     """
+    from printlab.config import max_input_pixels
+
     if path.suffix.lower() not in (".tif", ".tiff"):
         raise ValueError(f"{path.name}: la scansione di misura deve essere un TIFF (scheda R-04)")
     try:
         info = tiff_info(path)
     except (tifffile.TiffFileError, OSError, ValueError, IndexError) as exc:
         raise ImageReadError(f"{path.name}: TIFF illeggibile o danneggiato ({exc})") from exc
-    data = read_tiff(path)
+    data = read_tiff(path, max_input_pixels(max_pixels))
     if data.dtype not in (np.uint8, np.uint16):
         raise ValueError(f"{path.name}: tipo di pixel non supportato ({data.dtype})")
     if data.ndim == 3:

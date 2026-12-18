@@ -15,13 +15,14 @@ EXPERIMENT_SCHEMA: Final = "printlab.experiment/1"
 EXPERIMENT_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
 
 Actor = Literal["piero", "tool", "lab"]
+StepStatus = Literal["todo", "done", "skipped"]
 
 
 class Step(PrintlabModel):
     number: str = Field(pattern=r"^[0-9]{1,2}[a-z]?$")
     actor: Actor
     title_it: str
-    status: Literal["todo", "done", "skipped"] = "todo"
+    status: StepStatus = "todo"
     done_on: date | None = None
     notes: str = ""
 
