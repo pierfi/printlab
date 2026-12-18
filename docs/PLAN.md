@@ -35,7 +35,7 @@ Senza correzione, una foto ben esposta esce con luci chiuse e ombre impastate. L
 | Vincolo | Conseguenza per il software |
 |---|---|
 | PC **Windows** con sviluppo in **WSL** (Python) | Tool Python multipiattaforma, CLI + interfaccia web locale (Streamlit) aperta nel browser di Windows. Niente app solo-Mac. |
-| **Nessuna stampante** per pellicola: stampa il laboratorio *Bottega Fine Art* (Bari) | La correzione si applica **all'immagine** (non al driver). I file devono essere pronti da consegnare: dimensione reale, già specchiati, specifiche chiare per il laboratorio. |
+| **Nessuna stampante** per pellicola: stampa un laboratorio fine art esterno | La correzione si applica **all'immagine** (non al driver). I file devono essere pronti da consegnare: dimensione reale, già specchiati, specifiche chiare per il laboratorio. |
 | **Nessuno scanner**: scansiona il laboratorio | La misura deve tollerare scanner non caratterizzati, piccole rotazioni, scale diverse. Il foglio ha marker per l'allineamento automatico. Le istruzioni di scansione sono generate dal tool. |
 | Ogni iterazione richiede **visite al laboratorio** e **24 h di asciugatura** | Feedback lentissimo (giorni): il software va testato su un **laboratorio virtuale** simulato (§8.2) e deve estrarre il massimo da ogni stampa (diagnostica ricca, scala doppia, riferimenti). |
 | Processi: cianotipia classica ora, Pt/Pd dopo | Profili per processo; canale di misura configurabile (rosso per cianotipia, luminanza per Pt/Pd). |
@@ -217,7 +217,7 @@ printlab/
   "parent": "cyanotype-v0",        // per le iterazioni
   "process": "cyanotype-classic",
   "chain": {
-    "lab": "Bottega Fine Art", "printer": "...", "film": "...", "driver_settings": "...",
+    "lab": "...", "printer": "...", "film": "...", "driver_settings": "...",
     "file_format": {"bits": 16, "ppi": 360, "mode": "gray"},
     "paper": "Fabriano Artistico 300 g satinata", "chemistry": "...", "coating": "...",
     "uv_source": "LED 365 nm", "uv_distance_cm": 20, "exposure_s": 480,

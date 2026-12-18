@@ -194,8 +194,8 @@ def test_experiment_manifest_defaults_and_round_trip() -> None:
         id="CAL-01", created=NOW, tool_version="0.0.1", process=Process.CYANOTYPE_CLASSIC
     )
     assert [s.number for s in man.steps][:3] == ["1", "2a", "2b"]
-    assert man.chain.lab == "Bottega Fine Art"
-    assert "paper" in man.chain.missing_fields()
+    assert man.chain.lab is None  # no real name in the repository
+    assert {"lab", "paper"} <= set(man.chain.missing_fields())
     man.files.append(
         FileRecord(path="05_scan_v0/scan.tif", sha256="0" * 64, role="scan", step="5", added=NOW)
     )
