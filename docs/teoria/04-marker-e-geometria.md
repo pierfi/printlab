@@ -58,6 +58,8 @@ Quando i marker si leggono solo sull'immagine ribaltata, i loro angoli sono in c
 
 Se la stampa è troppo debole o rovinata, restano i **4 centri** dei marker indicati a mano. Con 4 punti l'omografia è determinata esattamente: non c'è più un errore residuo per giudicarla, quindi il controllo passa all'occhio, sull'overlay che disegna tutte le zone misurate sulla scansione.
 
+Da riga di comando i centri si scrivono in pixel (`--corners`). Nell'interfaccia (`printlab ui`, pagina Misura) si danno con 4 clic sull'anteprima, e ognuno si affina su un ritaglio della scansione a piena risoluzione: come un clic diventa un pixel, e con quale errore, è nel [capitolo 14](14-vedere-a-schermo.md#dal-clic-al-pixel).
+
 ## Nel codice
 
 - Generazione e posizione dei marker: [`targets/markers.py`](../../src/printlab/targets/markers.py).

@@ -19,5 +19,6 @@ Le convenzioni e le formule vincolanti sono in [`MATH.md`](../MATH.md): qui si s
 | 11 | [Il tempo base](11-tempo-base.md) | prova a strisce, saturazione, ossidazione dopo il lavaggio, foto del telefono come misura relativa |
 | 12 | [Leggere la curva su una foto](12-leggere-la-curva-su-una-foto.md) | un tono e due toni su due ritratti, pendenza della risposta, la foto conferma e la scala decide |
 | 13 | [Esportare la curva e vedere la stampa](13-esportare-la-curva.md) | spline dell'.acv, LUT .cube e GIMP, errore sul tono stampato, anteprima in Lab, confronto di più misure |
+| 14 | [Vedere a schermo](14-vedere-a-schermo.md) | anteprima e file, decimazione e media d'area, 8 bit senza stiramento, dal clic al pixel, errore di un clic |
 
 Ordine di lettura consigliato: 1 → 2 → 3, poi gli altri secondo necessità.
