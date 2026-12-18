@@ -352,3 +352,62 @@ def render_report(
         measurements_path=measurements_path,
         overlay_path=overlay_path,
     )
+
+
+def _corrected(fit: WedgeFit) -> bool:
+    """A curve was applied to the sheet: written values differ from the nominal ones."""
+    return any(
+        r.reading.p_written is not None and abs(r.reading.p_written - r.p) > 1e-9
+        for r in fit.readings
+    )
+
+
+def render_compare(result: Any) -> str:
+    """Report of ``printlab compare`` (a ``CompareResult``)."""
+    series = [
+        (c.label, c.fit, plots.SERIES[k % len(plots.SERIES)]) for k, c in enumerate(result.sheets)
+    ]
+    rows = []
+    for (label, fit, color), c in zip(series, result.sheets, strict=True):
+        m = fit.measured
+        rows.append(
+            {
+                "label": label,
+                "color": color,
+                "curve": "sì" if _corrected(fit) else "no",
+                "mae": m.mae,
+                "emax": m.emax,
+                "separable": m.separable,
+                "intervals": m.intervals,
+                "usable": fit.usable_range,
+                "m_dmax": fit.refs.m_dmax,
+                "m_white": fit.refs.m_white,
+                "noise": 3 * fit.sigma,
+                "source": str(c.source),
+                "sha": c.sha256,
+            }
+        )
+    space = series[0][1].measurements.space
+    charts = {
+        "comparison": Markup(plots.namespace_ids(plots.comparison_chart(series), "cmp")),
+        "errors": Markup(
+            plots.namespace_ids(
+                plots.error_chart(series, ACCEPT_REAL.emax, max(f.sigma for _, f, _ in series)),
+                "err",
+            )
+        ),
+        "raw": Markup(plots.namespace_ids(plots.raw_chart(series, f"m ({space})"), "raw")),
+    }
+    return (
+        _env()
+        .get_template("compare.html.j2")
+        .render(
+            labels=[r["label"] for r in rows],
+            rows=rows,
+            target=result.target.kind.value,
+            space=space,
+            created=result.created,
+            tool_version=result.tool_version,
+            charts=charts,
+        )
+    )

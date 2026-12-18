@@ -65,3 +65,55 @@ def mix_to_luminance(
 def positive_from_luminance(y: NDArray[np.floating]) -> FloatArray:
     """The positive ``p`` of a linear luminance: ``p = sRGB(Y)`` (MATH §13.3)."""
     return linear_to_srgb(y)
+
+
+# ---- CIELAB for the print preview (MATH §11, R-12) ---------------------------------------------
+
+SRGB_TO_XYZ_D65: Final = np.array(
+    [[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]]
+)
+"""IEC 61966-2-1: linear sRGB → XYZ, white D65 (the 4-digit matrix of the standard)."""
+BRADFORD_D65_TO_D50: Final = np.array(
+    [
+        [1.0478112, 0.0228866, -0.0501270],
+        [0.0295424, 0.9904844, -0.0170491],
+        [-0.0092345, 0.0150436, 0.7521316],
+    ]
+)
+"""Bradford chromatic adaptation D65 → D50 (Lindbloom)."""
+D50: Final = (0.96422, 1.0, 0.82521)
+"""ASTM E308 white D50: the white of every Lab in Print Lab."""
+SRGB_TO_XYZ_D50: Final = BRADFORD_D65_TO_D50 @ SRGB_TO_XYZ_D65
+"""Linear sRGB → XYZ D50, as the colorants of an sRGB ICC profile."""
+
+_EPS: Final = 216 / 24389
+_KAPPA: Final = 24389 / 27
+
+
+def xyz_to_lab(xyz: NDArray[np.floating], white: tuple[float, float, float] = D50) -> FloatArray:
+    """CIE 1976 ``L*a*b*`` of XYZ ``(..., 3)`` relative to ``white`` (MATH §11)."""
+    t = np.asarray(xyz, dtype=np.float64) / np.asarray(white, dtype=np.float64)
+    f = np.where(t > _EPS, np.cbrt(t), (_KAPPA * t + 16) / 116)
+    return np.stack(
+        [116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])],
+        axis=-1,
+    )
+
+
+def lab_to_xyz(lab: NDArray[np.floating], white: tuple[float, float, float] = D50) -> FloatArray:
+    """Inverse of :func:`xyz_to_lab`."""
+    lab = np.asarray(lab, dtype=np.float64)
+    fy = (lab[..., 0] + 16) / 116
+    f = np.stack([fy + lab[..., 1] / 500, fy, fy - lab[..., 2] / 200], axis=-1)
+    t = np.where(f**3 > _EPS, f**3, (116 * f - 16) / _KAPPA)
+    t[..., 1] = np.where(lab[..., 0] > _KAPPA * _EPS, fy**3, lab[..., 0] / _KAPPA)
+    return t * np.asarray(white, dtype=np.float64)
+
+
+def lab_to_display_srgb(lab: NDArray[np.floating]) -> tuple[FloatArray, NDArray[np.bool_]]:
+    """Lab D50 → Bradford → sRGB for the screen, encoded in ``[0, 1]``; plus a boolean mask of
+    the colours outside sRGB, clipped (MATH §11)."""
+    xyz = lab_to_xyz(lab)
+    linear = xyz @ np.linalg.inv(SRGB_TO_XYZ_D50).T
+    outside = np.any((linear < -1e-4) | (linear > 1 + 1e-4), axis=-1)
+    return linear_to_srgb(np.clip(linear, 0.0, 1.0)), outside

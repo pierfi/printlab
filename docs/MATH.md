@@ -449,31 +449,81 @@ Con `keep` il tool scrive un profilo derivato in bozza: `lut` = identità, `lut_
 
 ## 10. Esportazioni
 
+Ogni file esportato contiene **`c`**, la curva sul positivo: ingresso `p`, uscita `p'`. Nel programma di destinazione la curva si applica al positivo, **poi** si inverte e si specchia (§1). Non si esporta mai `1 − c(p)`. Un manifest accompagna ogni esportazione: profilo e stato, catena, hash della curva e dei file, errore dichiarato di ogni file (R2).
+
 ### 10.1 Photoshop `.acv`
 
-Formato binario big-endian (struttura da confermare in R2): `version (u16, 1 o 4)`, `count (u16)` curve (master + canali), per ogni curva `npoints (u16)` e poi `npoints` coppie `(output u16, input u16)` in 0-255. Limite pratico: **16 punti per curva** (ricerca R2).
-Riduzione dei punti: partendo dalla LUT, selezione greedy dei punti che minimizzano l'errore massimo, **ricostruendo la curva con lo stesso spline che usa Photoshop** (da verificare, R2). Il report indica l'errore massimo introdotto dall'export.
-Attenzione alla convenzione: la curva esportata è `c` sul positivo (input = p, output = p'), da applicare **prima** di invertire.
+Formato binario, tutti i valori `uint16` big-endian:
 
-### 10.2 `.cube`
+```
+version = 4, count = 4
+per ogni curva:  npoints, poi npoints coppie (uscita, ingresso) in 0..255
+curva 1 = c (master: vale anche per un documento in scala di grigi), curve 2-4 = identità (0,0) (255,255)
+```
 
-LUT 1D (`LUT_1D_SIZE 4096`) e, per i programmi che accettano solo LUT 3D, una LUT 3D (`LUT_3D_SIZE 33`) che applica `c` alla luminanza mantenendo R=G=B. Quale programma accetta quale variante è oggetto della ricerca R2.
+Al massimo **14 punti** per curva, estremi compresi (limite dell'interfaccia di Photoshop). Photoshop ricostruisce la curva con una **spline cubica naturale** per i punti (derivata seconda nulla agli estremi, costante fuori dal primo e dall'ultimo punto), tagliata a 0..255: è il modello del DNG SDK di Adobe e dei lettori aperti (R2).
 
-### 10.3 CSV
+Scelta dei punti, sui valori interi `x ∈ {0..255}` e `y = round(255 · c(x/255))`:
 
-Due file: misure grezze per patch (`i, p_i, m_i, s_i, y_i, peso, flag`) e LUT (`q, c(q)`).
+```
+P = {(0, y₀), (255, y₂₅₅)}
+ripeti finché |P| < 14 e E(P) > 0,5:
+    aggiungi il punto (x, y_x) con x = argmax |S_P(x) − 255 · c(x/255)|
+E(P) = max_x |S_P(x) − 255 · c(x/255)|       (in livelli su 255)
+```
+
+dove `S_P` è la spline naturale per i punti di `P`, tagliata a [0, 255]. Fra i punti candidati si prende il primo, in ordine di errore, che lascia `S_P` monotona su 0..255; se nessuno la lascia monotona si aggiunge comunque il peggiore, perché un punto successivo può raddrizzarla. Alla fine si scrive l'ultimo insieme `P` con `S_P` monotona, rifinito con una ricerca locale che sposta i punti interni di ±1 finché `E` scende: un `.acv` non monotono non esce mai. `E` è l'errore dichiarato: va nel manifest e nel terminale.
+
+### 10.2 GIMP
+
+Preset nativo di Curve (testo `GimpConfig`), canale `value` con curva `free` di **256 campioni** `c(i/255)`, `i = 0..255`; GIMP interpola linearmente fra i campioni. Lo spazio di lavoro va dichiarato: GIMP 3 `(trc non-linear)`, GIMP 2.10 `(linear no)`, cioè la curva di tono dell'immagine (per un file sRGB, quella di `p`). Due file, uno per versione. GIMP 3.2 legge anche l'`.acv`, ma lo ricostruisce con tratti di Bezier e non con la spline naturale.
+
+### 10.3 `.cube`
+
+Cube LUT Specification 1.0: testo ASCII, righe separate da LF, numeri `%.6f` in [0, 1], intestazione con commenti `#`, `TITLE` e dimensione, niente `DOMAIN_*` (default 0..1).
+
+- **1D**, `LUT_1D_SIZE 4096`: riga `k` = `c(k/4095)` ripetuto su R, G, B.
+- **3D**, `LUT_3D_SIZE 65`, per i programmi che accettano solo il 3D: riga `(r, g, b)` = `(c(r/64), c(g/64), c(b/64))`, con il rosso che varia più in fretta. Applica `c` a ogni canale: su un grigio (R = G = B) l'interpolazione trilineare o tetraedrica si riduce a quella lineare fra i nodi della diagonale, e l'uscita resta grigia.
+
+Errore dichiarato: `max_x |L(x) − c(x)|` su 65 536 valori di `x`, con `L` l'interpolazione lineare fra i nodi, in codici a 16 bit. Oltre 257 codici (un livello a 8 bit) l'esportazione avverte e indica il valore di `p` dove l'errore è massimo: succede con la 3D quando la curva piega di colpo agli estremi (un plateau).
+
+### 10.4 CSV
+
+Due file: la LUT (`p, c(p)`, 256 righe) e le letture del profilo, una riga per gradino e scala (`gradino, scala, p, m, s, y, peso, flag`). Separatore virgola, punto decimale.
+
+### 10.5 Effetto sulla stampa
+
+L'errore di un formato è nel valore scritto; quello che conta è il tono stampato. Con la risposta `f` misurata sul foglio da cui nasce il profilo (§5, sui valori scritti):
+
+```
+E_stampa = max_p | f(ĉ(p)) − f(c(p)) |        ĉ = la curva come la disegna il programma
+```
+
+su 256 valori per l'`.acv`, su 65 536 per le LUT. Dove `f` è piatta (un plateau) anche un errore grande nel valore scritto non cambia la stampa; dove `f` è ripida un errore piccolo sì. `E_stampa` va nel manifest e nel terminale accanto all'errore del formato, e si confronta con la soglia di accettazione `E_max` (§9). Sotto 0,005 è trascurabile: è sotto il rumore di una lettura. Per un profilo raffinato (§8) le letture sono state fatte attraverso la curva del genitore e da sole non danno `f`: `E_stampa` non si calcola.
 
 ---
 
 ## 11. Anteprima di stampa (soft proof)
 
-Dalle patch misurate si costruisce una tabella colore `C(p')` = colore medio della stampa (RGB della scansione, convertito in Lab se lo scanner è caratterizzato). Per un pixel del positivo `p`:
+Dalla scansione **RGB** della stampa di calibrazione si costruisce una tabella colore `C(p')`: per ogni gradino il colore mediano delle due scale, in **CIELAB D50**. Il colore RGB `v` della scansione diventa luce lineare con il profilo incorporato (§13.1); senza profilo si assume sRGB e lo si scrive nel manifest. Poi:
 
 ```
-colore_previsto = C( c(p) )      interpolazione in Lab tra i gradini vicini
+XYZ_D50 = M_D50 · ℓ          M_D50: coloranti del profilo (già adattati a D50); per sRGB senza
+                              profilo, la matrice sRGB → XYZ D65 seguita da Bradford D65 → D50
+L* = 116 f(Y/Y_n) − 16,  a* = 500 (f(X/X_n) − f(Y/Y_n)),  b* = 200 (f(Y/Y_n) − f(Z/Z_n))
+f(t) = ∛t  se t > ε,  altrimenti (κ t + 16) / 116          ε = 216/24389,  κ = 24389/27
+bianco (X_n, Y_n, Z_n) = D50 = (0,96422; 1; 0,82521)
 ```
 
-L'anteprima mostra **come uscirà la stampa con quella catena**, colore della carta incluso. È etichettata "simulazione non colorimetrica" finché lo scanner non è caratterizzato (R4, R12).
+Per un pixel del positivo `p`:
+
+```
+colore_previsto = C( c(p) )      interpolazione lineare in Lab fra i due gradini vicini a c(p)
+```
+
+dove la tabella è indicizzata dal valore **scritto** nel gradino (`p' = p` per il foglio v0, `p' = c(p)` per un foglio corretto). Per lo schermo: Lab D50 → XYZ D50 → Bradford D50 → D65 → sRGB lineare, taglio a [0, 1], codifica sRGB; si conta la quota di pixel tagliati.
+
+L'anteprima mostra **come uscirà la stampa con quella catena**, colore della carta incluso. È etichettata «Anteprima simulata, non colorimetrica» finché lo scanner non è caratterizzato (R12).
 
 ---
 

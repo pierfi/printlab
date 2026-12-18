@@ -6,6 +6,7 @@ from pathlib import Path
 from printlab.model.base import PrintlabModel
 from printlab.model.basetime import BasetimeRecord
 from printlab.model.experiment import ExperimentManifest
+from printlab.model.export import ExportManifest
 from printlab.model.layout import SheetLayout
 from printlab.model.measurement import SheetMeasurements
 from printlab.model.negative import NegativeManifest
@@ -21,6 +22,7 @@ SCHEMAS: dict[str, type[PrintlabModel]] = {
     "verify": VerifyResult,
     "papercheck": PaperCheckResult,
     "basetime": BasetimeRecord,
+    "export": ExportManifest,
 }
 
 

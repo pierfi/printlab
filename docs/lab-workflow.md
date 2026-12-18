@@ -94,6 +94,27 @@ uv run printlab negative foto.tif --profile cal-01-v1 --size-cm 13 18
 - Esce `<foto>_<profilo>_<L>x<A>mm_<ppi>ppi_MIRRORED.tif`, già invertito e specchiato, con margini, striscia di controllo di 11 gradini ed etichetta, più un `.negative.json` con hash, profilo e geometria. Cartella: `~/printlab-data/negatives/` (o `--out`, o `$PRINTLAB_NEGATIVES`).
 - Senza profilo serve `--no-curve`, e il negativo è etichettato "nessuna curva". Un profilo in bozza viene segnalato: non è ancora verificato da una stampa.
 
+## La curva in altri programmi
+
+```bash
+uv run printlab export cal-01-v1
+```
+
+- Scrive in `~/printlab-data/exports/cal-01-v1/` (o `--out`, o `$PRINTLAB_EXPORTS`): `.acv` per Photoshop, preset di Curve per GIMP 3 e GIMP 2.10, `.cube` 1D e 3D, la curva e le letture in CSV, un `LEGGIMI.txt` con le istruzioni e un manifest `.export.json` con hash, catena ed errori. `--format acv` (ripetibile) per un solo formato.
+- La curva va applicata **al positivo, prima di invertire**: curva, inversione, specchio. Vale solo per la catena scritta in `LEGGIMI.txt` e solo con la foto convertita in grigio come la converte Print Lab (luminanza, curva sRGB).
+- Per ogni file il tool dice quanto si allontana dalla curva e quanto cambia il tono stampato; avvisa sopra un livello su 255. Il `.cube` 1D e il preset GIMP sono quasi esatti; l'`.acv` (14 punti al massimo) e il `.cube` 3D (65 nodi) perdono qualcosa con le curve difficili. Il modo esatto resta `printlab negative`.
+- Teoria: [capitolo 13](teoria/13-esportare-la-curva.md).
+
+## Anteprima e confronti
+
+```bash
+uv run printlab proof foto.tif --profile cal-01-v1
+uv run printlab compare CAL-01:v0 CAL-01:v1
+```
+
+- `proof` mostra la foto stampata senza e con la curva, nei colori misurati sulla stampa di calibrazione dell'esperimento (l'ultimo foglio misurato, o `--sheet`). Serve la scansione **RGB**: con il solo canale rosso l'anteprima viene rifiutata. È un'anteprima simulata, non colorimetrica: toni e contrasto, non il colore esatto. Esce in `~/printlab-data/anteprime/` (o `--out`, o `$PRINTLAB_PROOFS`), con un `.json` che contiene la tabella colore e i limiti.
+- `compare` mette da 2 a 6 misure negli stessi grafici (toni normalizzati, errori, valori grezzi) e scrive `confronto.html` (o `--out`). Accetta `CAL-01` (l'ultimo foglio misurato), `CAL-01:v1` o il percorso di un `measurements.json`. Non cambia niente negli esperimenti.
+
 ## Passo 9 in pratica: verifica e profilo
 
 ```bash
@@ -129,7 +150,7 @@ uv run printlab check-paper CAL-01 /percorso/scansione_carta_nuova.tif --paper "
 ## Visite al laboratorio
 
 - **Visita 1** (dopo M2): consegna del foglio v0 e della scheda di stampa; domande di R8 (stampante, pellicola, ppi, 16 bit, preset).
-- **Visita 2**: scansione della scala esposta (passo 5); domande di R4 (scanner, software, correzioni).
+- **Visita 2**: scansione della scala esposta (passo 5); domande di R4 (scanner, software, correzioni). La scansione va chiesta in RGB a 16 bit, con il profilo colore incorporato: il canale rosso basta alla misura, ma l'anteprima (`proof`) ha bisogno del colore.
 - **Visita 3** (dopo M5): stampa del foglio corretto (passo 7b).
 - **Visita 4** (dopo M6): scansione della stampa corretta e, nella stessa sessione e con le stesse impostazioni, di nuovo della stampa v0 (passo 9a). Una scansione per stampa.
 

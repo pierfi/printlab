@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
@@ -22,6 +22,9 @@ from printlab.experiment import (
 from printlab.model.common import Process
 from printlab.model.experiment import EXPERIMENT_ID_PATTERN, ExperimentManifest
 from printlab.version import __version__
+
+if TYPE_CHECKING:
+    from printlab.core.target import TargetSpec
 
 app = typer.Typer(
     name="printlab",
@@ -556,18 +559,7 @@ def fit(
     root: RootOption = None,
 ) -> None:
     """Passo 6: dalle misure alla curva di correzione, al profilo (bozza) e al report HTML."""
-    from printlab.core.target import TargetKind, TargetSpec
-
-    params: dict[str, float] = {}
-    if target == TargetChoice.GAMMA:
-        params = {"gamma": gamma}
-    elif target == TargetChoice.RANGE:
-        params = {"y_lo": y_lo, "y_hi": y_hi}
-    try:
-        spec = TargetSpec(TargetKind(target.value), params)
-    except ValueError as exc:
-        typer.echo(f"Obiettivo non valido: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+    spec = _target_spec(target, gamma, y_lo, y_hi)
     folder = _experiment(experiment_id, root)
     try:
         out = fit_profile(folder, target=spec, force=force)
@@ -585,6 +577,22 @@ def fit(
     for d in out.profile.diagnostics:
         label = {"error": "Errore", "warning": "Attenzione", "info": "Nota"}[d.severity]
         typer.echo(f"{label} [{d.code}]: {d.message_it}")
+
+
+def _target_spec(target: TargetChoice, gamma: float, y_lo: float, y_hi: float) -> "TargetSpec":
+    """The tonal target of ``fit`` and ``compare`` (MATH §6), or exit with the reason."""
+    from printlab.core.target import TargetKind, TargetSpec
+
+    params: dict[str, float] = {}
+    if target == TargetChoice.GAMMA:
+        params = {"gamma": gamma}
+    elif target == TargetChoice.RANGE:
+        params = {"y_lo": y_lo, "y_hi": y_hi}
+    try:
+        return TargetSpec(TargetKind(target.value), params)
+    except ValueError as exc:
+        typer.echo(f"Obiettivo non valido: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def _echo_diagnostics(diagnostics: list) -> None:  # type: ignore[type-arg]
@@ -729,6 +737,155 @@ def promote(
     typer.echo(f"{profile}: {out.previous.value} → {out.status.value} ({out.profile_path})")
     if out.evidence is not None:
         typer.echo(f"  verifica: {out.evidence}")
+
+
+class ExportChoice(StrEnum):
+    acv = "acv"
+    cube = "cube"
+    gimp = "gimp"
+    csv = "csv"
+    all = "all"
+
+
+@app.command()
+def export(
+    profile: Annotated[str, typer.Argument(help="Id (es. cal-01-v1) o percorso del profilo.")],
+    format_: Annotated[
+        list[ExportChoice] | None,
+        typer.Option("--format", help="acv, cube, gimp, csv o all (default). Si può ripetere."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            help="Cartella di uscita (default: $PRINTLAB_EXPORTS o ~/printlab-data/exports)."
+        ),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà un'esportazione già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """La curva del profilo per altri programmi: Photoshop (.acv), GIMP, LUT .cube, CSV. Sempre
+    la curva sul positivo, da applicare prima di invertire."""
+    from printlab.config import exports_root
+    from printlab.export.run import GROUPS, ExportError, export_profile
+    from printlab.profiles import ProfileError, find_profile
+
+    chosen = [c.value for c in (format_ or [ExportChoice.all])]
+    groups = list(GROUPS) if "all" in chosen else [g for g in GROUPS if g in chosen]
+    formats = tuple(f for g in groups for f in GROUPS[g])
+    try:
+        loaded = find_profile(profile, experiments=experiments_root(root))
+        res = export_profile(loaded, out_dir=exports_root(out), formats=formats, force=force)
+    except (ProfileError, ExportError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Esportazione: {res.folder}")
+    for f in res.manifest.files:
+        if f.error is None:
+            detail = ""
+        elif f.error_unit == "levels-8bit":
+            detail = f" (distanza dalla curva {f.error:.2f} livelli su 255, {f.points} punti)"
+        else:
+            detail = f" (distanza dalla curva {f.error:.0f} codici a 16 bit)"
+        if f.print_error is not None:
+            detail = f"{detail[:-1]}; sulla stampa al massimo {f.print_error:.3f} di tono)"
+        typer.echo(f"  {f.name}{detail}")
+    typer.echo("Applica la curva al positivo, poi inverti e rifletti: istruzioni in LEGGIMI.txt.")
+    for w in res.manifest.warnings:
+        typer.echo(f"Attenzione: {w}")
+
+
+@app.command()
+def proof(
+    photo: Annotated[Path, typer.Argument(help="Foto da vedere stampata (TIFF, PNG, JPEG).")],
+    profile: Annotated[str, typer.Option(help="Id (es. cal-01-v1) o percorso del profilo.")],
+    sheet: Annotated[
+        str | None,
+        typer.Option(help="Foglio misurato da cui prendere i colori (default: l'ultimo)."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            help="Cartella di uscita (default: $PRINTLAB_PROOFS o ~/printlab-data/anteprime)."
+        ),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Rifà un'anteprima già esistente.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Anteprima simulata: la foto stampata senza e con la curva, nei colori misurati sulla
+    stampa di calibrazione (serve la scansione RGB). Non è una prova colore."""
+    from printlab.config import proofs_root
+    from printlab.io.images import ImageReadError
+    from printlab.profiles import ProfileError, find_profile
+    from printlab.proof.run import run_proof
+    from printlab.proof.softproof import LABEL_IT
+
+    try:
+        loaded = find_profile(profile, experiments=experiments_root(root))
+        res = run_proof(photo, loaded, proofs_root(out), sheet=sheet, force=force)
+    except (ProfileError, ExperimentError, ImageReadError, ValueError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    lab = res.table.lab
+    typer.echo(f"Anteprima: {res.image}")
+    typer.echo(
+        f"  colori misurati in {res.sheet}: carta L* {lab[-1, 0]:.0f}, massimo blu L* "
+        f"{lab[0, 0]:.0f} ({len(lab)} gradini); colore della scansione: {res.color_source}"
+    )
+    typer.echo(LABEL_IT)
+    for w in res.warnings:
+        typer.echo(f"Attenzione: {w}")
+
+
+@app.command()
+def compare(
+    sheets: Annotated[
+        list[str],
+        typer.Argument(
+            help="Da 2 a 6 misure: CAL-01 (l'ultimo foglio misurato), CAL-01:v1, oppure il "
+            "percorso di un measurements.json."
+        ),
+    ],
+    target: Annotated[
+        TargetChoice, typer.Option(help="Obiettivo tonale g(p) (MATH §6).")
+    ] = TargetChoice.LINEAR,
+    gamma: Annotated[
+        float, typer.Option(help="Per --target gamma: γ < 1 schiarisce i mezzitoni.")
+    ] = 1.0,
+    y_lo: Annotated[float, typer.Option(help="Per --target range: tono più scuro voluto.")] = 0.0,
+    y_hi: Annotated[float, typer.Option(help="Per --target range: tono più chiaro voluto.")] = 1.0,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            help="File HTML da scrivere (default: confronto.html nella cartella corrente)."
+        ),
+    ] = None,
+    force: Annotated[bool, typer.Option(help="Sovrascrive il file se esiste.")] = False,
+    root: RootOption = None,
+) -> None:
+    """Per i curiosi: più misure negli stessi grafici (fogli, esposizioni, carte). Non cambia
+    niente negli esperimenti."""
+    from printlab.compare import compare as run_compare
+    from printlab.report.html import render_compare
+
+    spec = _target_spec(target, gamma, y_lo, y_hi)
+    path = out or Path("confronto.html")
+    if path.exists() and not force:
+        typer.echo(f"{path} esiste già: usa --force per sovrascriverlo.", err=True)
+        raise typer.Exit(code=1)
+    try:
+        res = run_compare(sheets, experiments_root(root), spec)
+    except ExperimentError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_compare(res), encoding="utf-8")
+    typer.echo(f"Confronto: {path}")
+    for s in res.sheets:
+        m = s.fit.measured
+        typer.echo(
+            f"  {s.label}: errore medio {m.mae:.3f}, massimo {m.emax:.3f}, gradini "
+            f"distinguibili {m.separable}/{m.intervals}"
+        )
 
 
 @app.command("check-paper")
