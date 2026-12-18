@@ -1,9 +1,12 @@
 """Figures of docs/teoria/12-leggere-la-curva-su-una-foto.md, from the virtual lab only.
 
-The portrait is the Grace Hopper sample shipped with Matplotlib (U.S. Navy photo, public
-domain), already a dependency: nothing is downloaded. The wedges go through the same
-scenarios as the tests (``printlab.sim.scenarios``) and the same decision as ``verify``; the
-photo goes through the same negative pipeline as ``negative`` and the same contact print.
+Two portraits, both public domain in the United States, nothing downloaded at run time:
+Grace Hopper, the sample shipped with Matplotlib (U.S. Navy photo), and Migrant Mother,
+Dorothea Lange 1936, a 600 px study copy of the Library of Congress scan fsa.8b29516
+(``docs/scripts/data/migrant-mother.png``, made by ``migrant_mother_source.py``).
+The wedges go through the same scenarios as the tests (``printlab.sim.scenarios``) and the
+same decision as ``verify``; the photos go through the same negative pipeline as ``negative``
+and the same contact print.
 
 Each figure changes when the tool does: rerun this script and commit. A test checks that the
 stored files are up to date and that the four outcomes are still the ones the chapter tells.
@@ -42,17 +45,34 @@ SPEC = SheetSpec("SIM", date(2026, 12, 17), "sim", ppi=150)
 PPI = 150
 """The portrait printed at 150 ppi: 512 px are about 87 mm, the size of a small contact print."""
 
-CROP = (slice(100, 440), slice(130, 400))
-"""Face and collar, in rows and columns of the sample."""
 WINDOW = 3
 """Local readings: median of the (2·3 + 1)² pixels around a point."""
+LANGE = Path(__file__).resolve().parent / "data" / "migrant-mother.png"
 
-POINTS: dict[str, tuple[int, int]] = {
-    "guancia": (205, 262),
-    "A": (207, 392),
-    "B": (260, 155),
+
+@dataclass(frozen=True)
+class Subject:
+    """A portrait of the chapter: where it comes from, what the figures show, where to read."""
+
+    path: str
+    crop: tuple[slice, slice]
+    """Rows and columns shown in the figures."""
+    points: dict[str, tuple[int, int]]
+    """Points ``(x, y)`` of the image read in the chapter."""
+
+
+SUBJECTS = {
+    # face and collar; the cheek (one tone), the collar (A) and the forehead (B)
+    "hopper": Subject(
+        str(get_sample_data("grace_hopper.jpg", asfileobj=False)),
+        (slice(100, 440), slice(130, 400)),
+        {"guancia": (205, 262), "A": (207, 392), "B": (260, 155)},
+    ),
+    # the whole study copy; the light cloth at the bottom (A) and the blanket (B)
+    "lange": Subject(
+        str(LANGE), (slice(0, 781), slice(0, 600)), {"A": (245, 758), "B": (380, 700)}
+    ),
 }
-"""Points ``(x, y)`` of the sample: the cheek (one tone), the collar (A) and the forehead (B)."""
 
 
 @dataclass(frozen=True)
@@ -110,9 +130,9 @@ def outcomes() -> tuple[tuple[Outcome, WedgeFit], ...]:
 
 
 @cache
-def positive() -> NDArray[np.float32]:
+def positive(subject: str = "hopper") -> NDArray[np.float32]:
     """The portrait as a positive ``p`` (0 = full blue, 1 = paper), default mixer (MATH §13)."""
-    path = get_sample_data("grace_hopper.jpg", asfileobj=False)
+    path = SUBJECTS[subject].path
     rgb = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32) / np.float32(255)
     return np.asarray(to_gray(rgb), dtype=np.float32)
 
@@ -128,11 +148,13 @@ def reading(tone: NDArray[np.float64], scenario: str = "ideal") -> NDArray[np.fl
     return np.asarray((m - lo**k) / (hi**k - lo**k), dtype=np.float64)
 
 
-def photo_print(lut: Lut | None, scenario: str = "ideal") -> NDArray[np.float64]:
+def photo_print(
+    lut: Lut | None, scenario: str = "ideal", subject: str = "hopper"
+) -> NDArray[np.float64]:
     """The portrait through the whole chain, read like the wedges: c(p), 1 − p', mirror, 16 bit
     file, contact print, scan."""
     sc = SCENARIOS[scenario]
-    p = positive()
+    p = positive(subject)
     every = np.ones(p.shape, dtype=np.bool_)
     codes = encode(mirror(to_negative(apply_curve(p, every, lut))), 16, "gray")
     dose = sc.dose
@@ -140,8 +162,8 @@ def photo_print(lut: Lut | None, scenario: str = "ideal") -> NDArray[np.float64]
     return reading(contact_print(codes, PPI, sc.response, exposure=exposure), scenario)
 
 
-def read(img: NDArray[np.floating], point: str) -> float:
-    x, y = POINTS[point]
+def read(img: NDArray[np.floating], point: str, subject: str = "hopper") -> float:
+    x, y = SUBJECTS[subject].points[point]
     return float(np.median(img[y - WINDOW : y + WINDOW + 1, x - WINDOW : x + WINDOW + 1]))
 
 
@@ -163,9 +185,16 @@ def numbers() -> dict[str, float]:
         "cheek_v0": read(v0, "guancia"),
         "cheek_v1": read(v1, "guancia"),
     }
-    for name, img in (("p", p), ("v0", v0), ("v1", v1)):
-        out[f"A_{name}"], out[f"B_{name}"] = read(img, "A"), read(img, "B")
-        out[f"AB_{name}"] = out[f"A_{name}"] - out[f"B_{name}"]
+    for subject, prefix in (("hopper", ""), ("lange", "lange_")):
+        images = (
+            ("p", positive(subject)),
+            ("v0", photo_print(None, subject=subject)),
+            ("v1", photo_print(c1, subject=subject)),
+        )
+        for name, img in images:
+            a, b = read(img, "A", subject), read(img, "B", subject)
+            out[f"{prefix}A_{name}"], out[f"{prefix}B_{name}"] = a, b
+            out[f"{prefix}AB_{name}"] = a - b
     for case, (outcome, after) in zip(CASES, outcomes(), strict=True):
         out[f"{case.title}: mae"] = after.measured.mae
         out[f"{case.title}: emax"] = after.measured.emax
@@ -179,19 +208,24 @@ def _png(fig: Figure) -> bytes:
     return buf.getvalue()
 
 
-def _show(ax: Axes, img: NDArray[np.floating], title: str, *, gray: bool = False) -> None:
-    crop = img[CROP]
+def _show(
+    ax: Axes, img: NDArray[np.floating], title: str, *, gray: bool = False, subject: str = "hopper"
+) -> None:
+    crop = img[SUBJECTS[subject].crop]
     rgb = np.repeat(crop[..., None], 3, axis=2) if gray else tone_rgb(crop)
     ax.imshow(rgb if rgb.dtype == np.uint8 else np.clip(rgb, 0, 1))
     ax.set_title(title, color=TEXT, fontsize=9)
     ax.set_axis_off()
 
 
-def _mark(ax: Axes, point: str, label: str, color: str = SERIES_B) -> None:
-    x, y = POINTS[point]
-    cx, cy = x - CROP[1].start, y - CROP[0].start
-    ax.add_patch(Circle((cx, cy), 9, fill=False, ec=color, lw=1.6))
-    ax.text(cx + 12, cy - 10, label, color=color, fontsize=9, weight="bold")
+def _mark(ax: Axes, point: str, label: str, color: str = SERIES_B, subject: str = "hopper") -> None:
+    s = SUBJECTS[subject]
+    x, y = s.points[point]
+    rows, cols = s.crop
+    cx, cy = x - (cols.start or 0), y - (rows.start or 0)
+    r = 9 * ((cols.stop or 0) - (cols.start or 0)) / 270  # the same size on screen
+    ax.add_patch(Circle((cx, cy), r, fill=False, ec=color, lw=1.6))
+    ax.text(cx + 1.3 * r, cy - 1.1 * r, label, color=color, fontsize=9, weight="bold")
 
 
 def one_tone_png() -> bytes:
@@ -221,22 +255,24 @@ def one_tone_png() -> bytes:
         return _png(fig)
 
 
-def two_tones_png() -> bytes:
+def two_tones_png(subject: str = "hopper") -> bytes:
     """MATH §3: two light tones close together on the positive, v0 and v1 of the same chain."""
     n = numbers()
+    pre = "" if subject == "hopper" else f"{subject}_"
     panels: list[tuple[str, NDArray[np.floating], str, bool]] = [
-        ("il positivo", positive(), "p", True),
-        ("stampa v0, senza curva", photo_print(None), "v0", False),
-        ("stampa v1, con c₁", photo_print(curves()["v1"]), "v1", False),
+        ("il positivo", positive(subject), "p", True),
+        ("stampa v0, senza curva", photo_print(None, subject=subject), "v0", False),
+        ("stampa v1, con c₁", photo_print(curves()["v1"], subject=subject), "v1", False),
     ]
     with mpl.rc_context(_RC):
-        fig = Figure(figsize=(9.6, 4.6))
+        fig = Figure(figsize=(9.6, 4.6 if subject == "hopper" else 4.9))
         for k, (title, img, key, gray) in enumerate(panels):
             ax = fig.add_subplot(1, 3, k + 1)
-            _show(ax, img, title, gray=gray)
+            _show(ax, img, title, gray=gray, subject=subject)
             for point in ("A", "B"):
-                _mark(ax, point, point)
-            dist = f"A {n[f'A_{key}']:.2f} · B {n[f'B_{key}']:.2f} · distanza {n[f'AB_{key}']:.2f}"
+                _mark(ax, point, point, subject=subject)
+            a, b, ab = (n[f"{pre}{q}_{key}"] for q in ("A", "B", "AB"))
+            dist = f"A {a:.2f} · B {b:.2f} · distanza {ab:.2f}"
             ax.text(
                 0.5, -0.04, dist.replace(".", ","), transform=ax.transAxes,
                 ha="center", va="top", color=TEXT, fontsize=8,
@@ -261,6 +297,7 @@ def verify_png() -> bytes:
 FIGURES = {
     "photo-one-tone.png": one_tone_png,
     "photo-two-tones.png": two_tones_png,
+    "photo-two-tones-lange.png": lambda: two_tones_png("lange"),
     "photo-verify.png": verify_png,
 }
 
