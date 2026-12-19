@@ -107,6 +107,7 @@ def test_tutorial_ends_with_an_accepted_v1_profile(tutorial: Path) -> None:
     manifest = json.loads((exp / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["basetime_s"] == 600.0  # the 10 minutes quoted in the tutorial
     assert profile.chain.exposure_s == manifest["basetime_s"]
+    assert profile.chain.file_format.ppi == 360  # the v0 sheet; corrected sheets keep it
 
 
 def test_tutorial_leaves_everything_in_its_data_folder(tutorial: Path) -> None:

@@ -186,3 +186,48 @@ def test_times_accept_the_decimal_comma_with_semicolons(text: str, values: list[
     from printlab.cli import parse_times
 
     assert parse_times(text) == values
+
+
+def test_save_fills_an_empty_exposure_of_the_chain(root: Path, tmp_path: Path) -> None:
+    photo, crop = _photo(tmp_path / "strisce.jpg", "clean-edge")
+    res = run(*_args(root, photo, crop, "--save"))
+    assert res.exit_code == 0, res.output
+    assert "Esposizione della catena: 10 min (era vuota)" in res.output
+    m = ExperimentManifest.from_json((root / "CAL-01" / "manifest.json").read_bytes())
+    assert m.chain.exposure_s == m.basetime_s == 600.0
+
+
+def test_save_keeps_an_exposure_written_by_the_user(root: Path, tmp_path: Path) -> None:
+    path = root / "CAL-01" / "manifest.json"
+    m = ExperimentManifest.from_json(path.read_bytes())
+    m.chain.exposure_s = 480.0
+    path.write_text(m.to_json(), encoding="utf-8")
+    photo, crop = _photo(tmp_path / "strisce.jpg", "clean-edge")
+    res = run(*_args(root, photo, crop, "--save"))
+    assert res.exit_code == 0, res.output
+    assert "L'esposizione della catena resta 8 min" in res.output
+    m = ExperimentManifest.from_json(path.read_bytes())
+    assert m.basetime_s == 600.0
+    assert m.chain.exposure_s == 480.0
+    assert any("va cambiata a mano" in n for n in m.notes)
+
+
+def test_save_says_nothing_of_an_exposure_equal_to_the_base_time(
+    root: Path, tmp_path: Path
+) -> None:
+    path = root / "CAL-01" / "manifest.json"
+    m = ExperimentManifest.from_json(path.read_bytes())
+    m.chain.exposure_s = 600.0
+    path.write_text(m.to_json(), encoding="utf-8")
+    photo, crop = _photo(tmp_path / "strisce.jpg", "clean-edge")
+    res = run(*_args(root, photo, crop, "--save"))
+    assert res.exit_code == 0, res.output
+    assert "Esposizione della catena" not in res.output
+    assert "esposizione della catena" not in res.output
+
+
+def test_a_reading_not_saved_leaves_the_exposure_empty(root: Path, tmp_path: Path) -> None:
+    photo, crop = _photo(tmp_path / "strisce.jpg", "clean-edge")
+    assert run(*_args(root, photo, crop)).exit_code == 0
+    m = ExperimentManifest.from_json((root / "CAL-01" / "manifest.json").read_bytes())
+    assert m.chain.exposure_s is None

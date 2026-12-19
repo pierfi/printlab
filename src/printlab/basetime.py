@@ -5,6 +5,7 @@ is never touched. Outputs: ``basetime.json`` (``printlab.basetime/1``), a contro
 self-contained HTML report. ``save`` writes the base time in the manifest and closes step 3.
 """
 
+import math
 import shutil
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -69,6 +70,12 @@ class BasetimeOutputs:
     kept_s: float | None = None
     """A base time already in the manifest, from an earlier reading or set by hand, left as it
     is because this reading was not saved: it is not the one in ``basetime.json``."""
+    exposure_set: bool = False
+    """The saved base time also went into the chain as the exposure of the scale (step 4),
+    which was still empty."""
+    exposure_kept_s: float | None = None
+    """An exposure already in the chain, different from the saved base time, left as it is:
+    the user wrote it, and only the user changes it."""
 
 
 def _now() -> datetime:
@@ -285,6 +292,7 @@ def run_basetime(
     record_file(manifest, exp_folder, report, "basetime-report", STEP)
     saved = save and not result.errors
     kept = None
+    exposure_set, exposure_kept = False, None
     if saved:
         manifest.basetime_s = result.t_base_s
         mark_step(manifest, STEP, day or date.today())
@@ -292,6 +300,18 @@ def run_basetime(
             f"Tempo base {format_time(result.t_base_s)} dalla foto {photo.name} (misura "
             f"relativa, δ = {result.delta:.3f}); il giudizio visivo dopo 24 h prevale."
         )
+        # the scale is exposed at the base time (step 4): an empty exposure takes it, one the
+        # user already wrote stays
+        exposure = manifest.chain.exposure_s
+        if exposure is None:
+            manifest.chain = manifest.chain.model_copy(update={"exposure_s": result.t_base_s})
+            exposure_set = True
+        elif not math.isclose(exposure, result.t_base_s):
+            exposure_kept = exposure
+            manifest.notes.append(
+                f"Esposizione della catena lasciata a {format_time(exposure)}: diversa dal tempo "
+                f"base {format_time(result.t_base_s)}, va cambiata a mano se serve."
+            )
     elif manifest.basetime_s is not None:
         # never cleared: it may be the user's visual judgement, which prevails
         kept = manifest.basetime_s
@@ -300,4 +320,6 @@ def run_basetime(
             f"tiene {format_time(kept)}, che non viene da questa lettura."
         )
     save_manifest(exp_folder, manifest)
-    return BasetimeOutputs(out, dest, json_path, preview, report, record, saved, kept)
+    return BasetimeOutputs(
+        out, dest, json_path, preview, report, record, saved, kept, exposure_set, exposure_kept
+    )
