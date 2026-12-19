@@ -12,6 +12,7 @@ import numpy as np
 import streamlit as st
 from numpy.typing import NDArray
 
+from printlab.config import max_input_pixels
 from printlab.core.units import PREVIEW_MAX_SIDE
 from printlab.experiment import ExperimentError
 from printlab.export.run import ExportError
@@ -54,10 +55,10 @@ def _stamp(path: Path) -> tuple[str, int, int]:
 
 @st.cache_data(max_entries=24, show_spinner="Preparo l'anteprima...")
 def _preview(
-    path: str, size: int, mtime_ns: int, max_side: int, scan: bool
+    path: str, size: int, mtime_ns: int, max_side: int, scan: bool, max_pixels: int
 ) -> tuple[NDArray[np.uint8], tuple[int, int]]:
     del size, mtime_ns  # part of the cache key only
-    return (scan_preview if scan else file_preview)(Path(path), max_side)
+    return (scan_preview if scan else file_preview)(Path(path), max_side, max_pixels)
 
 
 def preview(
@@ -65,7 +66,7 @@ def preview(
 ) -> tuple[NDArray[np.uint8], tuple[int, int]]:
     """8-bit view (MATH §14) and full size ``(W, H)`` of an image file, cached."""
     name, size, mtime = _stamp(path)
-    return _preview(name, size, mtime, max_side, scan)
+    return _preview(name, size, mtime, max_side, scan, max_input_pixels())
 
 
 @st.cache_resource(max_entries=1, show_spinner="Leggo la scansione a piena risoluzione...")
@@ -81,7 +82,13 @@ def scan_data(path: Path) -> NDArray[np.generic]:
 
 
 def show_image(path: Path, caption: str, *, scan: bool = False) -> None:
-    img, (w, h) = preview(path, scan=scan)
+    """The preview of a file, or a message when it cannot be read (e.g. above the size limit of
+    ``PRINTLAB_MAX_PIXELS``): the file on disk is fine either way."""
+    shown = attempt(lambda: preview(path, scan=scan))
+    if shown is None:
+        st.caption(f"Anteprima non disponibile per {path.name}: il file su disco non cambia.")
+        return
+    img, (w, h) = shown
     st.image(img, caption=f"{caption} ({w} × {h} px, anteprima a 8 bit)", output_format="PNG")
 
 

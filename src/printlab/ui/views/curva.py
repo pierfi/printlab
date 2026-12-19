@@ -102,18 +102,37 @@ def _verify(folder: Path) -> None:
         )
         return
     version = st.selectbox("Foglio corretto", corrected[::-1], key="c_verify_version")
-    rescan = None
+    rescan, dpi, camera = None, None, False
     if st.checkbox("Ho anche la riscansione della stampa v0 (confronto alla pari)", key="c_rescan"):
         rescan = pick_file(
             "Riscansione del foglio v0",
             files_in([data_root()], (".tif", ".tiff")),
             key="c_rescan_file",
         )
+        d1, d2 = st.columns(2)
+        dpi = d1.number_input(
+            "dpi della riscansione, se il file non li dichiara",
+            value=None,
+            min_value=50.0,
+            step=50.0,
+            key="c_rescan_dpi",
+        )
+        camera = d2.checkbox(
+            "Il laboratorio digitalizza con una fotocamera da riproduzione",
+            key="c_rescan_camera",
+        )
     verify_dir = folder / folder_name("verify", version)
     force = st.checkbox("Rifai la verifica", key="c_verify_force") if verify_dir.exists() else False
     if st.button("Verifica", key="c_verify"):
         out = attempt(
-            lambda: verify_experiment(folder, version=version, rescan_v0=rescan, force=force)
+            lambda: verify_experiment(
+                folder,
+                version=version,
+                rescan_v0=rescan,
+                dpi=dpi,
+                force=force,
+                camera_scan=camera,
+            )
         )
         if out is not None:
             r = out.result

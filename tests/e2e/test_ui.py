@@ -365,3 +365,69 @@ def test_negative_page_survives_a_moved_photo(fitted_data: Path, tmp_path: Path)
     at.run()
     assert not at.exception
     assert any("non c'è più" in w.value for w in at.warning)
+
+
+def test_sheet_page_shows_the_regenerated_tiff(data: Path) -> None:
+    """A sheet regenerated at another ppi: the page shows the file of the current layout."""
+    create_experiment("CAL-01", Process.CYANOTYPE_CLASSIC, data / "experiments")
+    at = app("foglio", "CAL-01")
+    at.number_input[0].set_value(PPI)
+    button(at, "Genera il foglio v0").click()
+    at.run()
+    at.run()  # the form now knows that v0 exists and offers to regenerate it
+    at.number_input[0].set_value(100)
+    next(c for c in at.checkbox if c.label.startswith("Rigenera")).check()
+    button(at, "Genera il foglio v0").click()
+    at.run()
+    assert not at.exception
+    out = data / "experiments" / "CAL-01" / "02_sheet_v0"
+    assert len(list(out.glob("*_MIRRORED.tif"))) == 2  # the old file is still there
+    assert "100ppi" in at.image[0].proto.imgs[0].caption
+
+
+def test_preview_above_the_pixel_limit_is_a_message(
+    data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    create_experiment("CAL-01", Process.CYANOTYPE_CLASSIC, data / "experiments")
+    at = app("foglio", "CAL-01")
+    at.number_input[0].set_value(PPI)
+    button(at, "Genera il foglio v0").click()
+    at.run()
+    monkeypatch.setenv("PRINTLAB_MAX_PIXELS", "1000")
+    at.run()
+    assert not at.exception
+    assert not at.image
+    assert any("Anteprima non disponibile" in c.value for c in at.caption)
+
+
+def test_verify_passes_dpi_and_camera_of_the_rescan(
+    data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from printlab.experiment import ExperimentError
+    from printlab.ui.views import curva
+
+    create_experiment("CAL-01", Process.CYANOTYPE_CLASSIC, data / "experiments")
+    rescan = data / "riscansione_v0.tif"
+    write_sample_photo(rescan, 100, 120)
+    seen: dict[str, object] = {}
+
+    def fake_verify(folder: Path, **kwargs: object) -> None:
+        seen.update(kwargs)
+        raise ExperimentError("fermato dal test")
+
+    monkeypatch.setattr(curva, "measured_versions", lambda folder: ["v0", "v1"])
+    monkeypatch.setattr(curva, "verify_experiment", fake_verify)
+    at = app("curva", "CAL-01")
+    at.checkbox(key="c_rescan").check()
+    at.run()
+    at.selectbox(key="c_rescan_file_choice").set_value(str(rescan.resolve()))
+    at.number_input(key="c_rescan_dpi").set_value(600.0)
+    at.checkbox(key="c_rescan_camera").check()
+    at.run()
+    at.button(key="c_verify").click()
+    at.run()
+    assert not at.exception
+    assert any("fermato dal test" in e.value for e in at.error)
+    assert seen["rescan_v0"] == rescan.resolve()
+    assert seen["dpi"] == 600.0
+    assert seen["camera_scan"] is True

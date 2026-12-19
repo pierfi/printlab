@@ -107,13 +107,15 @@ def _sheet(folder: Path, version: str) -> None:
     layout = attempt(lambda: load_layout(folder, version))
     if layout is None:
         return
-    tiffs = sorted(out.glob("*_MIRRORED.tif"))
+    # the file this layout describes (an older one at another ppi may still be in the folder)
+    tiff = out / f"{layout.sheet_id}_{layout.page.ppi}ppi_MIRRORED.tif"
+    tiffs = [tiff] if tiff.is_file() else []
     left, right = st.columns([3, 2])
     with left:
         if tiffs:
-            show_image(
-                tiffs[0], f"{tiffs[0].name}: il file per il laboratorio, invertito e specchiato"
-            )
+            show_image(tiff, f"{tiff.name}: il file per il laboratorio, invertito e specchiato")
+        else:
+            st.warning(f"Manca {tiff.name}: rigenera il foglio {version}.")
     with right:
         st.markdown(
             f"**{layout.page.width_mm:g} × {layout.page.height_mm:g} mm**, {layout.page.ppi} ppi, "
