@@ -2,6 +2,8 @@
 
 > Dal documento Notion *06 · Fase 1 - Calibrazione della catena con il laboratorio*. I numeri dei passi corrispondono alle cartelle dell'esperimento (`experiments/CAL-01/02_sheet_v0/` …).
 
+Per provare tutto il flusso prima di andare dal laboratorio: il [tutorial](tutorial.md) sul laboratorio virtuale.
+
 | Passo | Chi | Cosa | Comando | Milestone |
 |---|---|---|---|---|
 | 1 | Utente | Fissa la catena: carta, chimica, stesura, lampada 365 nm e distanza, lavaggio, asciugatura | `printlab init CAL-01 --process cyanotype` | M1 |
