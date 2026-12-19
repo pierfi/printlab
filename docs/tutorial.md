@@ -11,11 +11,12 @@ I blocchi `bash` di questa pagina sono eseguiti, nell'ordine, da un test (`tests
 I comandi si danno dalla cartella del repository (`~/repos/printlab`), in WSL. Il tutorial lavora in una cartella dei dati a parte, così non si mescola con i tuoi esperimenti veri in `~/printlab-data`:
 
 ```bash
+unset PRINTLAB_EXPERIMENTS PRINTLAB_NEGATIVES PRINTLAB_EXPORTS PRINTLAB_PROOFS
 export PRINTLAB_DATA=~/printlab-tutorial
 mkdir -p $PRINTLAB_DATA/lab
 ```
 
-`PRINTLAB_DATA` vale finché resta aperto il terminale: se lo chiudi a metà, ridai l'`export` prima di continuare. Esperimenti, negativi, esportazioni e anteprime finiscono in `~/printlab-tutorial`; in `lab/` mettiamo i file che nella realtà arrivano dal laboratorio o dal telefono.
+Le variabili tolte con `unset` spostano una sola cartella dei dati (esperimenti, negativi, esportazioni, anteprime) e prevalgono su `PRINTLAB_DATA`: se una fosse impostata, per esempio nel `.bashrc`, il tutorial scriverebbe tra i dati veri. `unset` ed `export` valgono finché resta aperto il terminale: se lo chiudi a metà, ridalli prima di continuare. Esperimenti, negativi, esportazioni e anteprime finiscono in `~/printlab-tutorial`; in `lab/` mettiamo i file che nella realtà arrivano dal laboratorio o dal telefono.
 
 Il laboratorio virtuale semplifica in due punti:
 
@@ -24,9 +25,9 @@ Il laboratorio virtuale semplifica in due punti:
 
 | Visita reale | Chi | Nel tutorial |
 |---|---|---|
-| prima della visita 1 | tu | esperimento, catena, foglio v0 |
+| prima della visita 1 | tu | esperimento e foglio v0 |
 | visita 1 | laboratorio | stampa del foglio v0 su pellicola |
-| a casa | tu | prova a strisce, esposizione della scala |
+| a casa | tu | prova a strisce e tempo base, catena nel diario, esposizione della scala |
 | visita 2 | laboratorio | scansione della scala esposta |
 | visita 3 e 4 | laboratorio e tu | foglio corretto: stampa, esposizione, scansione, verifica |
 
@@ -34,26 +35,26 @@ Il laboratorio virtuale semplifica in due punti:
 
 ```bash
 uv run printlab init CAL-01
-uv run python examples/laboratorio_virtuale.py catena CAL-01
 uv run printlab sheet CAL-01
 uv run printlab labcard CAL-01 --kind print
 ```
 
-- `init` crea `CAL-01/` con il `manifest.json`, il diario dell'esperimento.
-- In un esperimento vero la **catena** (laboratorio, pellicola, carta, chimica, lampada, tempi) la scrivi tu nel `manifest.json` o dalla pagina Esperimenti dell'interfaccia. Qui la compila lo script, con valori che dicono tutti "simulata".
+- `init` crea `CAL-01/` con il `manifest.json`, il diario dell'esperimento. La **catena** (laboratorio, pellicola, carta, chimica, lampada, tempi) la compiliamo dopo il tempo base, che ne fa parte.
 - `sheet` scrive in `02_sheet_v0/` il TIFF per il laboratorio, già invertito e specchiato (`…_MIRRORED.tif`), e il layout con la posizione di ogni zona.
 - `labcard` prepara la scheda di stampa da consegnare con il file: 100 %, nessuna gestione colore, **senza specchiare**.
 
-## 2 · Il tempo base (passo 3)
+## 2 · Il tempo base e la catena (passi 3 e 1)
 
 Nella realtà esponi una prova a strisce con tempi crescenti, la lasci asciugare 24 ore e la fotografi col telefono. Il laboratorio virtuale scrive la foto e stampa le opzioni che la descrivono:
 
 ```bash
 uv run python examples/laboratorio_virtuale.py strisce $PRINTLAB_DATA/lab/strisce.jpg
 uv run printlab basetime CAL-01 $PRINTLAB_DATA/lab/strisce.jpg --times 2,4,7,10,13,16 --paper first --direction horizontal --paper-edge start --hours-since-wash 48 --no-peroxide --save
+uv run python examples/laboratorio_virtuale.py catena CAL-01
 ```
 
-Il tool propone **10 minuti**: il primo tempo il cui blu arriva entro δ dal blu massimo. Con `--save` il tempo va nel diario. È un aiuto: il giudizio a occhio sulle strisce asciutte prevale sempre ([capitolo 11](teoria/11-tempo-base.md)).
+- Il tool propone **10 minuti**: il primo tempo il cui blu arriva entro δ dal blu massimo. Con `--save` il tempo va nel diario. È un aiuto: il giudizio a occhio sulle strisce asciutte prevale sempre ([capitolo 11](teoria/11-tempo-base.md)).
+- In un esperimento vero la catena la scrivi tu nel `manifest.json` o dalla pagina Esperimenti dell'interfaccia, con il tempo base come esposizione. Qui la compila lo script: l'esposizione è il tempo base appena salvato, gli altri campi dicono tutti "simulata".
 
 ## 3 · Prima stampa e misura (passi 4-6)
 

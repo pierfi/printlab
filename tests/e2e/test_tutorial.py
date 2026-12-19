@@ -1,13 +1,15 @@
 """The tutorial (docs/tutorial.md) runs as written: every ```bash block, in order, on the virtual
 lab, in a temporary data folder. Blocks marked ```console are shown to the reader, not run.
 
-Each line is one of: ``export PRINTLAB_DATA=...`` (redirected to the temporary folder),
+Each line is one of: ``unset`` of the folder variables (the test starts without any
+``PRINTLAB_*`` variable), ``export PRINTLAB_DATA=...`` (redirected to the temporary folder),
 ``mkdir -p <dir>``, ``uv run printlab ...`` (the Typer app, in process) or
 ``uv run python examples/laboratorio_virtuale.py ...`` (the script's ``main``, in process).
 Anything else fails the test, so the tutorial cannot drift into commands nobody runs.
 """
 
 import importlib.util
+import json
 import os
 import re
 import shlex
@@ -18,6 +20,7 @@ import pytest
 from typer.testing import CliRunner
 
 from printlab.cli import app
+from printlab.config import EXPERIMENTS_ENV, EXPORTS_ENV, NEGATIVES_ENV, PROOFS_ENV
 from printlab.model.profile import Profile
 from printlab.model.verify import VerifyResult
 
@@ -26,6 +29,8 @@ pytestmark = [pytest.mark.e2e, pytest.mark.slow]
 REPO = Path(__file__).resolve().parents[2]
 TUTORIAL = REPO / "docs" / "tutorial.md"
 SCRIPT = REPO / "examples" / "laboratorio_virtuale.py"
+FOLDER_VARIABLES = {EXPERIMENTS_ENV, NEGATIVES_ENV, EXPORTS_ENV, PROOFS_ENV}
+"""Each moves one data folder and wins over PRINTLAB_DATA (config.py): the tutorial unsets them."""
 BLOCK = re.compile(r"^```bash\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
 
@@ -58,6 +63,9 @@ def tutorial(tmp_path_factory: pytest.TempPathFactory) -> Path:
         del os.environ[k]
     try:
         for line in bash_lines(TUTORIAL.read_text(encoding="utf-8")):
+            if line.startswith("unset "):
+                assert set(line.split()[1:]) == FOLDER_VARIABLES, line
+                continue
             if line.startswith("export PRINTLAB_DATA="):
                 os.environ["PRINTLAB_DATA"] = str(data)
                 continue
@@ -80,7 +88,8 @@ def tutorial(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_tutorial_has_the_setup_and_runs_from_the_repository() -> None:
     lines = bash_lines(TUTORIAL.read_text(encoding="utf-8"))
-    assert lines[0] == "export PRINTLAB_DATA=~/printlab-tutorial"
+    assert lines[0].startswith("unset ")
+    assert lines[1] == "export PRINTLAB_DATA=~/printlab-tutorial"
     assert any(line.startswith("uv run printlab promote") for line in lines)
 
 
@@ -95,7 +104,9 @@ def test_tutorial_ends_with_an_accepted_v1_profile(tutorial: Path) -> None:
     assert profile.id == "cal-01-v1"
     assert profile.status.value == "accepted"
     assert profile.chain.lab == "laboratorio virtuale"
-    assert profile.chain.exposure_s == 600.0  # the base time saved from the strip test
+    manifest = json.loads((exp / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["basetime_s"] == 600.0  # the 10 minutes quoted in the tutorial
+    assert profile.chain.exposure_s == manifest["basetime_s"]
 
 
 def test_tutorial_leaves_everything_in_its_data_folder(tutorial: Path) -> None:
