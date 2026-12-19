@@ -28,7 +28,7 @@ from printlab.measure.overlay import draw_overlay
 from printlab.measure.run import measure_sheet, to_measurements
 from printlab.measure.sample import RectMM, SamplingError
 from printlab.measure.spaces import SpaceUnavailableError
-from printlab.model.common import Chain, MeasurementSpace, Process
+from printlab.model.common import Chain, FileFormat, MeasurementSpace, Process
 from printlab.model.experiment import (
     EXPERIMENT_ID_PATTERN,
     ExperimentManifest,
@@ -410,6 +410,17 @@ def generate_sheet(
             f"{spec.sheet_id}: curva del profilo {profile.profile.id} "
             f"({profile.profile.status.value}, sha256 {profile.sha256[:12]})"
         )
+    if not corrected:
+        # the v0 sheet is the file the lab prints: its format is the chain's, so that profiles
+        # and negatives declare the resolution the calibration was measured at
+        new_fmt = FileFormat(bits=spec.bits, ppi=spec.ppi, mode=spec.mode)
+        if new_fmt != manifest.chain.file_format:
+            old = manifest.chain.file_format
+            manifest.chain = manifest.chain.model_copy(update={"file_format": new_fmt})
+            manifest.notes.append(
+                f"{spec.sheet_id}: formato della catena {old.ppi} ppi {old.bits} bit {old.mode}"
+                f" → {new_fmt.ppi} ppi {new_fmt.bits} bit {new_fmt.mode}, come il foglio."
+            )
     cards = write_cards(exp_folder, manifest, layout, out, ("print",), version)
     mark_step(manifest, step, spec.created)
     save_manifest(exp_folder, manifest)

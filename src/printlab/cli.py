@@ -1052,6 +1052,14 @@ def basetime(
             f"Salvato nel manifest: tempo base {format_time(c.t_base_s)}, passo 3 fatto. "
             "Ricorda: il giudizio visivo sulle strisce asciutte, dopo 24 h, prevale."
         )
+        if out.exposure_set:
+            typer.echo(f"Esposizione della catena: {format_time(c.t_base_s)}, come il tempo base.")
+        if out.exposure_kept_s is not None:
+            typer.echo(
+                f"L'esposizione della catena resta {format_time(out.exposure_kept_s)}, diversa "
+                "dal tempo base: se esponi la scala al tempo base, correggila nel manifest.",
+                err=True,
+            )
     elif save:
         typer.echo(
             "Tempo base NON salvato: la foto ha errori. Rifai la foto e rilancia con --force.",

@@ -9,6 +9,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from printlab.calibrate.fit import WedgeFit
+from printlab.calibrate.verify import signed
 from printlab.core.metrics import ACCEPT_REAL
 from printlab.model.common import Chain
 from printlab.model.profile import Diagnostic, Profile
@@ -219,8 +220,8 @@ def render_verify(result: Any, before: WedgeFit, after: WedgeFit, notes: list[st
                 (_q(q0), "errore medio / massimo della prima stampa"),
                 (_q(q1), "errore medio / massimo della stampa corretta"),
                 (f"{q1.separable}/{q1.intervals}", "gradini distinguibili (corretta)"),
-                (f"{result.extremes.dmax_shift:+.3f}", "spostamento del blu pieno"),
-                (f"{result.extremes.paper_shift:+.3f}", "spostamento del bianco carta"),
+                (signed(result.extremes.dmax_shift), "spostamento del blu pieno"),
+                (signed(result.extremes.paper_shift), "spostamento del bianco carta"),
                 (number_it(3 * q1.sigma), "rumore della misura (3σ)"),
             ],
             criteria=result.criteria,
@@ -288,7 +289,7 @@ def render_papercheck(
             tiles=[
                 (_q(q), "errore medio / massimo con la carta nuova"),
                 (f"{q.separable}/{q.intervals}", "gradini distinguibili"),
-                (f"{result.dmax_change:+.3f}", "blu pieno rispetto alla carta vecchia"),
+                (signed(result.dmax_change), "blu pieno rispetto alla carta vecchia"),
                 (number_it(3 * q.sigma), "rumore della misura (3σ)"),
             ],
             criteria=result.criteria,

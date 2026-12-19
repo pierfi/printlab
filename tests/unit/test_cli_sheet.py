@@ -95,3 +95,23 @@ def test_labcard_needs_a_sheet(exp: Path) -> None:
 def test_sheet_unknown_experiment(tmp_path: Path) -> None:
     result = runner.invoke(app, ["sheet", "NOPE", "--root", str(tmp_path)])
     assert result.exit_code == 1
+
+
+def test_the_v0_sheet_format_becomes_the_chain_format(exp: Path) -> None:
+    """Profiles and negatives take the format from the chain: it must be the one the
+    calibration sheet was printed at."""
+    path = exp / "CAL-01" / "manifest.json"
+    args = ["sheet", "CAL-01", "--ppi", "80", "--bits", "8", "--root", str(exp)]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    man = ExperimentManifest.from_json(path.read_text())
+    assert (man.chain.file_format.ppi, man.chain.file_format.bits) == (80, 8)
+    assert any("100 ppi 16 bit gray → 80 ppi 8 bit gray" in n for n in man.notes)
+
+
+def test_a_sheet_in_the_chain_format_adds_no_note(exp: Path) -> None:
+    result = runner.invoke(app, ["sheet", "CAL-01", "--root", str(exp)])
+    assert result.exit_code == 0, result.output
+    man = ExperimentManifest.from_json((exp / "CAL-01" / "manifest.json").read_text())
+    assert man.chain.file_format.ppi == 100
+    assert not any("formato della catena" in n for n in man.notes)

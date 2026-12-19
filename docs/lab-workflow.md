@@ -21,6 +21,10 @@ Per provare tutto il flusso prima di andare dal laboratorio: il [tutorial](tutor
 
 Ogni passo del tool si può fare anche dall'interfaccia (`printlab ui`, da M8): la pagina **Esperimenti** tiene il diario (catena, stato dei passi, note), **Foglio** copre i passi 2a, 2b, 5 e 7a, **Misura** e **Curva** i passi 6 e 9. I file prodotti sono gli stessi della CLI. Restano solo da riga di comando il tempo base (passo 3) e `check-paper`.
 
+## Passo 2a in pratica: il formato del foglio
+
+Il foglio v0 prende formato e risoluzione dalla catena (`file_format`: 360 ppi, 16 bit, grigio per default). Con `--ppi`, `--bits` o `--mode` se ne sceglie un altro, e la catena lo registra: il foglio v0 è il file che il laboratorio stampa, quindi profili e negativi dichiarano la risoluzione a cui la calibrazione è stata misurata. I fogli corretti (v1, v2...) ripetono il formato del v0 e non cambiano la catena.
+
 ## Passo 3 in pratica: il tempo base
 
 Il tempo base si sceglie **guardando** le strisce asciutte. Il comando è un aiuto opzionale: legge una foto del telefono (o una scansione) della prova e propone il primo tempo che arriva entro δ dal blu massimo. Teoria: [capitolo 11](teoria/11-tempo-base.md).
@@ -48,7 +52,7 @@ uv run printlab basetime CAL-01 strisce.jpg --times 2,4,6,8,10,12 --paper first 
 - Il report mostra il blu relativo `d` di ogni striscia, la fascia entro δ dal massimo e il tempo proposto. La curva tratteggiata è solo un aiuto per l'occhio.
 - `δ` ≈ 0,02 nel rosso vale circa 0,05-0,07 D: due strisce più vicine di così non si distinguono a occhio.
 - Gli avvisi dicono che cosa fare: "massimo non raggiunto" (allungare i tempi), "già la prima striscia è al massimo" (accorciarli), "curva non monotona" (ossidazione incompleta, riflessi o tone mapping: guardare le strisce dopo 24 h), luce non uniforme, foto bruciata, HDR. Con avvisi sulla foto il terminale ripete le istruzioni di scatto.
-- `--save` scrive il tempo nel manifest (`basetime_s`) e segna fatto il passo 3; con un errore nella foto non salva. Il giudizio visivo dopo 24 h prevale sempre: se non coincide, si scrive a mano il tempo scelto nel manifest.
+- `--save` scrive il tempo nel manifest (`basetime_s`) e segna fatto il passo 3; con un errore nella foto non salva. Se l'esposizione della catena (`exposure_s`) è ancora vuota, o è ancora il tempo base di una lettura precedente, diventa il tempo base, perché la scala si espone a quel tempo (passo 4); se c'è già un valore diverso, resta com'è e il tool lo segnala. Il giudizio visivo dopo 24 h prevale sempre: se non coincide, si scrive a mano il tempo scelto nel manifest, in `basetime_s` e in `exposure_s`.
 - È una misura **relativa**: i numeri valgono solo dentro quella foto. Un profilo non si calcola mai da una foto: `measure` la rifiuta (`INPUT_IS_PHOTO`).
 
 ## Passo 6 in pratica: la misura

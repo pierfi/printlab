@@ -27,6 +27,12 @@ STOP_SIGMA_K: Final = 3.0
 """Refinement stops when ``max|e_i| < 3σ`` (MATH §8)."""
 
 
+def signed(x: float, digits: int = 3) -> str:
+    """``x`` with its sign and ``digits`` decimals; a value that rounds to zero reads ``+0.000``,
+    never ``-0.000``."""
+    return f"{round(x, digits) + 0.0:+.{digits}f}"
+
+
 class Outcome(StrEnum):
     ACCEPTED = "accepted"
     REFINE = "refine"
@@ -145,7 +151,8 @@ def verify(
         Criterion(
             "EXTREMES",
             ext.ok,
-            f"blu pieno spostato di {ext.dmax_shift:+.3f}, bianco carta di {ext.paper_shift:+.3f} "
+            f"blu pieno spostato di {signed(ext.dmax_shift)}, "
+            f"bianco carta di {signed(ext.paper_shift)} "
             f"(tolleranza ±{ext.tolerance:.3f} della scala)",
         )
     )
@@ -161,7 +168,7 @@ def verify(
                 "error",
                 "Il blu pieno o il bianco carta non sono quelli della prima stampa "
                 f"({'blu più chiaro' if lighter else 'blu più scuro'}, spostamento "
-                f"{ext.dmax_shift:+.3f}; carta {ext.paper_shift:+.3f}). È cambiata la catena "
+                f"{signed(ext.dmax_shift)}; carta {signed(ext.paper_shift)}). È cambiata la catena "
                 "tra le due stampe: lampada o distanza, tempo, carta, chimica, stesura. "
                 "Ricontrolla il tempo base prima di toccare la curva.",
             )
@@ -224,7 +231,7 @@ def check_paper(
                 _d(
                     "PAPER_DMAX_CHANGED",
                     "info",
-                    f"Con la carta nuova il blu pieno è {tone} ({change:+.3f} della scala): "
+                    f"Con la carta nuova il blu pieno è {tone} ({signed(change)} della scala): "
                     "la curva lo compensa solo se la forma della "
                     "risposta resta uguale, ma il contrasto massimo della stampa cambia.",
                 )
