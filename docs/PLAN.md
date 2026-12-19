@@ -149,6 +149,7 @@ printlab/
 │   ├── PLAN.md  MATH.md  RESEARCH.md
 │   ├── conventions.md          # riassunto operativo delle convenzioni (generato in M0 da MATH §1)
 │   ├── lab-workflow.md         # flusso con il laboratorio (passi 1-9)
+│   ├── tutorial.md             # dalla prima visita al profilo v1, sul laboratorio virtuale (M9)
 │   ├── adr/                    # Architecture Decision Records (ADR-001 …)
 │   ├── research/               # esiti delle ricerche R-xx
 │   └── prototypes/math_check.py
@@ -199,6 +200,7 @@ printlab/
 ├── tests/
 │   ├── unit/  property/  e2e/  golden/
 │   └── conftest.py
+├── examples/                   # laboratorio_virtuale.py: il laboratorio del tutorial (M9)
 ├── profiles/                   # profili salvati (versionati in git, piccoli JSON)
 └── experiments/                # dati reali: NON in git (.gitignore), percorso configurabile
 ```
@@ -387,8 +389,9 @@ Ogni milestone: branch dedicato, test verdi, aggiornamento di `docs/` se serve, 
 ### M9 - Rilascio v1.0
 
 - README completo in italiano (installazione WSL, flusso con il laboratorio, comandi, limiti, ringraziamenti).
-- Tutorial "dalla prima visita al profilo v1" con dati simulati inclusi (`examples/`).
-- Tag `v1.0.0`.
+- Tutorial "dalla prima visita al profilo v1" (`docs/tutorial.md`) sul laboratorio virtuale: `examples/laboratorio_virtuale.py` fa la parte del laboratorio e produce i dati simulati. Un test esegue ogni comando del tutorial.
+- Test del tempo di elaborazione (§2.3): misura e curva di una scansione A4 a 600 dpi.
+- M9 si chiude con il tag `v0.9.0`. Il tag `v1.0.0` va su `main` quando un profilo di cianotipia è accettato su stampe vere (criterio "Reale" di §2.3), con le eventuali correzioni del primo ciclo reale.
 
 ### Dopo la v1.0 (ordine indicativo)
 
