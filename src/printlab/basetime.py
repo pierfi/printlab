@@ -71,11 +71,11 @@ class BasetimeOutputs:
     """A base time already in the manifest, from an earlier reading or set by hand, left as it
     is because this reading was not saved: it is not the one in ``basetime.json``."""
     exposure_set: bool = False
-    """The saved base time also went into the chain as the exposure of the scale (step 4),
-    which was still empty."""
+    """The saved base time also went into the chain as the exposure of the scale (step 4): the
+    exposure was empty, or it was the previous base time."""
     exposure_kept_s: float | None = None
-    """An exposure already in the chain, different from the saved base time, left as it is:
-    the user wrote it, and only the user changes it."""
+    """An exposure already in the chain, different from both the saved and the previous base
+    time, left as it is: it does not come from a reading, so only the user changes it."""
 
 
 def _now() -> datetime:
@@ -294,16 +294,18 @@ def run_basetime(
     kept = None
     exposure_set, exposure_kept = False, None
     if saved:
+        previous = manifest.basetime_s
         manifest.basetime_s = result.t_base_s
         mark_step(manifest, STEP, day or date.today())
         manifest.notes.append(
             f"Tempo base {format_time(result.t_base_s)} dalla foto {photo.name} (misura "
             f"relativa, δ = {result.delta:.3f}); il giudizio visivo dopo 24 h prevale."
         )
-        # the scale is exposed at the base time (step 4): an empty exposure takes it, one the
-        # user already wrote stays
+        # the scale is exposed at the base time (step 4): an empty exposure takes it, and so does
+        # one that still is the previous base time; any other value was written by hand and stays
         exposure = manifest.chain.exposure_s
-        if exposure is None:
+        follows = previous is not None and exposure is not None and math.isclose(exposure, previous)
+        if exposure is None or (follows and not math.isclose(exposure, result.t_base_s)):
             manifest.chain = manifest.chain.model_copy(update={"exposure_s": result.t_base_s})
             exposure_set = True
         elif not math.isclose(exposure, result.t_base_s):

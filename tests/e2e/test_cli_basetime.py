@@ -192,7 +192,7 @@ def test_save_fills_an_empty_exposure_of_the_chain(root: Path, tmp_path: Path) -
     photo, crop = _photo(tmp_path / "strisce.jpg", "clean-edge")
     res = run(*_args(root, photo, crop, "--save"))
     assert res.exit_code == 0, res.output
-    assert "Esposizione della catena: 10 min (era vuota)" in res.output
+    assert "Esposizione della catena: 10 min, come il tempo base" in res.output
     m = ExperimentManifest.from_json((root / "CAL-01" / "manifest.json").read_bytes())
     assert m.chain.exposure_s == m.basetime_s == 600.0
 
@@ -231,3 +231,22 @@ def test_a_reading_not_saved_leaves_the_exposure_empty(root: Path, tmp_path: Pat
     assert run(*_args(root, photo, crop)).exit_code == 0
     m = ExperimentManifest.from_json((root / "CAL-01" / "manifest.json").read_bytes())
     assert m.chain.exposure_s is None
+
+
+def test_a_new_saved_reading_moves_an_exposure_that_followed_the_old_one(
+    root: Path, tmp_path: Path
+) -> None:
+    """The first save filled the exposure: a later save with another base time moves it too,
+    instead of treating it as a value written by the user."""
+    photo, crop = _photo(tmp_path / "strisce.jpg", "clean-edge")
+    assert run(*_args(root, photo, crop, "--save")).exit_code == 0
+    path = root / "CAL-01" / "manifest.json"
+    m = ExperimentManifest.from_json(path.read_bytes())
+    m.basetime_s = m.chain.exposure_s = 420.0  # as if the first reading had proposed 7 min
+    path.write_text(m.to_json(), encoding="utf-8")
+    res = run(*_args(root, photo, crop, "--save", "--force"))
+    assert res.exit_code == 0, res.output
+    assert "Esposizione della catena: 10 min, come il tempo base" in res.output
+    assert "resta" not in res.output
+    m = ExperimentManifest.from_json(path.read_bytes())
+    assert m.chain.exposure_s == m.basetime_s == 600.0

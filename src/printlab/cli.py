@@ -1053,7 +1053,7 @@ def basetime(
             "Ricorda: il giudizio visivo sulle strisce asciutte, dopo 24 h, prevale."
         )
         if out.exposure_set:
-            typer.echo(f"Esposizione della catena: {format_time(c.t_base_s)} (era vuota).")
+            typer.echo(f"Esposizione della catena: {format_time(c.t_base_s)}, come il tempo base.")
         if out.exposure_kept_s is not None:
             typer.echo(
                 f"L'esposizione della catena resta {format_time(out.exposure_kept_s)}, diversa "
