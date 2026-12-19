@@ -17,6 +17,8 @@
 | 9a | Laboratorio | Scansione di verifica, e nella stessa sessione di nuovo la stampa v0 | `labcard --kind scan --sheet v1`, poi `printlab measure CAL-01 scan.tif --sheet v1` | M2, M6 |
 | 9b | Tool + utente | Confronta, accetta o raffina; l'utente giudica la foto corretta | `printlab verify` / `refine` / `promote` | M6 |
 
+Ogni passo del tool si può fare anche dall'interfaccia (`printlab ui`, da M8): la pagina **Esperimenti** tiene il diario (catena, stato dei passi, note), **Foglio** copre i passi 2a, 2b, 5 e 7a, **Misura** e **Curva** i passi 6 e 9. I file prodotti sono gli stessi della CLI. Restano solo da riga di comando il tempo base (passo 3) e `check-paper`.
+
 ## Passo 3 in pratica: il tempo base
 
 Il tempo base si sceglie **guardando** le strisce asciutte. Il comando è un aiuto opzionale: legge una foto del telefono (o una scansione) della prova e propone il primo tempo che arriva entro δ dal blu massimo. Teoria: [capitolo 11](teoria/11-tempo-base.md).

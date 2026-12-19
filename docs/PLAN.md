@@ -379,7 +379,9 @@ Ogni milestone: branch dedicato, test verdi, aggiornamento di `docs/` se serve, 
 
 - Pagine: **Esperimenti** (diario), **Foglio**, **Misura** (overlay, correzione manuale degli angoli), **Curva** (grafici, diagnosi), **Negativo** (prima/dopo, dimensioni), **Profili**.
 - Nessuna logica nell'interfaccia: chiama gli stessi moduli della CLI.
-- Anteprime a 8 bit ridotte; i file a 16 bit restano su disco.
+- Anteprime a 8 bit ridotte; i file a 16 bit restano su disco (MATH §14, teoria cap. 14).
+- Avvio con `printlab ui`: solo `127.0.0.1`, headless, statistiche spente (ADR-003).
+- **Test**: AppTest di Streamlit su ogni pagina con esperimenti del laboratorio virtuale; angoli manuali uguali alla misura automatica; controllo statico che l'interfaccia non scriva file né carichi risorse remote.
 - **Ricerche**: R13.
 
 ### M9 - Rilascio v1.0

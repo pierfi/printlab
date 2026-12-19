@@ -16,6 +16,7 @@ from printlab.measure.run import Zone
 from printlab.measure.sample import ROI_FRACTION, RectMM
 from printlab.model.layout import SheetLayout
 from printlab.model.measurement import Reading
+from printlab.preview import as_unit_float, reduce_area, to_uint8
 
 MAX_SIDE_PX: Final = 2400
 
@@ -30,20 +31,17 @@ COLORS: Final = {
 
 
 def _view(channel: NDArray[np.generic]) -> tuple[Image.Image, float]:
-    x = np.asarray(channel, dtype=np.float32)
-    if channel.dtype == np.uint16:
-        x = x / 65535
-    elif channel.dtype == np.uint8:
-        x = x / 255
+    """The control view: levels stretched between the 0.5 and 99.5 percentiles to make the zones
+    visible (MATH §14.2, the only exception to "show the file values"), then the area mean of
+    :mod:`printlab.preview`. Returns the image and the scale from scan pixels to view pixels."""
+    x = as_unit_float(np.asarray(channel))
     lo, hi = np.percentile(
         x[:: max(1, x.shape[0] // 500), :: max(1, x.shape[1] // 500)], (0.5, 99.5)
     )
-    x = np.clip((x - lo) / max(float(hi - lo), 1e-6), 0, 1)
-    img = Image.fromarray((x * 255).round().astype(np.uint8)).convert("RGB")
-    k = min(1.0, MAX_SIDE_PX / max(img.size))
-    if k < 1:
-        img = img.resize((round(img.width * k), round(img.height * k)), Image.Resampling.BOX)
-    return img, k
+    x = np.clip((x - lo) / max(float(hi - lo), 1e-6), 0, 1).astype(np.float32)
+    small = reduce_area(x, MAX_SIDE_PX)
+    img = Image.fromarray(to_uint8(small)).convert("RGB")
+    return img, img.width / x.shape[1]
 
 
 def _poly(loc: SheetLocation, rect: RectMM, k: float, fraction: float) -> list[tuple[float, float]]:

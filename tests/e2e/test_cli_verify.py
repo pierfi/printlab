@@ -9,7 +9,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from tests.e2e.test_cli_iteration import print_and_scan, run
+from tests.e2e.simlab import print_and_scan
+from tests.e2e.test_cli_iteration import run
 
 from printlab.model.profile import Profile
 from printlab.model.verify import PaperCheckResult, VerifyResult

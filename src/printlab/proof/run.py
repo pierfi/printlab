@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from PIL import Image, ImageDraw
 
 from printlab import __version__
+from printlab.config import max_input_pixels
 from printlab.core.color import SRGB_TO_XYZ_D50, srgb_to_linear
 from printlab.experiment import (
     MANIFEST,
@@ -210,7 +211,7 @@ def run_proof(
     table, source, warnings = color_table(exp_folder, meas_path)
     sheet = meas_path.parent.name
 
-    mono = read_mono(photo)
+    mono = read_mono(photo, max_pixels=max_input_pixels())
     w, h = mono.size
     k = min(1.0, PREVIEW_WIDTH / max(w, h))
     p = mono.positive(max(1, round(w * k)), max(1, round(h * k)))

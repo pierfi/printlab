@@ -587,3 +587,50 @@ Il ritaglio e il cambio di dimensione si fanno su `Y` (luce lineare), poi si cod
 - **Striscia di controllo**: 11 gradini `p_i = round(255 · i/10)/255`, **tonali**: ricevono la curva come la foto. Con la catena per cui la curva è stata fatta, il gradino `i` stampato deve misurare `g(p_i)`: confrontata con quella della stampa precedente, la striscia mostra subito se la catena è cambiata.
 - **Etichetta** (nome della foto, profilo e stato, dimensioni, ppi, bit, data, hash breve della foto) e cornice della striscia: `p = 0` o `p = 1`, mai curva (§2.2).
 - Poi la pipeline di §1: `p → c(p)` sulle zone tonali `→ n = 1 − p' →` specchio `→` 16 bit.
+
+---
+
+## 14. Anteprima a schermo e coordinate (M8)
+
+Le anteprime dell'interfaccia servono agli occhi, mai ai calcoli: le misure e i file usano sempre i dati a piena risoluzione e a 16 bit. Teoria: [`teoria/14-vedere-a-schermo.md`](teoria/14-vedere-a-schermo.md).
+
+### 14.1 Riduzione
+
+Un'immagine `W × H` si riduce in modo che il lato lungo sia al più `L` px (default `L = 1400`, sotto i 1460 px oltre i quali Streamlit ricampiona da sé):
+
+```
+k = max(1, max(W, H) / L)          fattore di riduzione (mai ingrandire)
+w = round_half_up(W / k),  h = round_half_up(H / k)
+```
+
+Ogni pixel dell'anteprima è la **media d'area** dei pixel che copre (`INTER_AREA`), calcolata in `float32` sui valori del file. Il fattore reale per asse è `W / w` e `H / h`. Si usa quello, non `k`, per tornare alle coordinate del file.
+
+### 14.2 Quantizzazione per lo schermo
+
+```
+v = q / (2ᵇ − 1)              valori del file (b = 8 o 16)
+q₈ = round_half_up(255 · v)   nessuno stretch, nessuna curva
+```
+
+L'anteprima mostra i valori scritti nel file, non una versione "migliorata". Un valore a 16 bit multiplo di 257 torna esattamente al codice a 8 bit di partenza (§2.1, `65535 = 255 · 257`). Unica eccezione: l'overlay di controllo della misura (§3) allarga i livelli fra i percentili 0,5 e 99,5 per rendere visibili le zone. È un'immagine di controllo e lo dichiara.
+
+### 14.3 Dal clic al pixel
+
+Le coordinate di un pixel si riferiscono al suo **centro**: il pixel `(i, j)` copre `[i − ½, i + ½] × [j − ½, j + ½]`. Un clic nel punto `(x_d, y_d)` di un'immagine mostrata a `w_d × h_d` px (dopo un eventuale ridimensionamento del browser), che rappresenta una zona del file larga `W × H` px con origine in `(x₀, y₀)`:
+
+```
+x = x₀ + (x_d + ½) · W / w_d − ½
+y = y₀ + (y_d + ½) · H / h_d − ½
+```
+
+Per l'anteprima intera `x₀ = y₀ = 0`. Per un ritaglio a piena risoluzione `(x₀, y₀)` è il suo angolo e `W × H` la sua dimensione. La formula è esatta per ogni rapporto di scala e manda il centro del pixel dell'anteprima nel centro dell'area che riassume.
+
+### 14.4 Errore di un clic
+
+Un clic è preciso al mezzo pixel mostrato. Nel file:
+
+```
+e_px = ½ · W / w_d           e_mm = 25,4 · e_px / dpi
+```
+
+Esempio: una scansione A4 a 600 dpi (4961 px di larghezza) mostrata a 1000 px dà `e_px ≈ 2,5` px, cioè `e_mm ≈ 0,10` mm. Su un ritaglio mostrato 1:1 l'errore scende a mezzo pixel della scansione (0,02 mm). Con 4 centri l'omografia passa esattamente per i punti dati (§3.1, punto 5): l'errore dei clic si trasferisce alle zone, senza essere rilevato. Le zone usano il 60 % centrale della patch (§3.2), quindi errori di qualche decimo di mm non le portano fuori dal gradino; il controllo resta l'overlay.

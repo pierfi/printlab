@@ -58,3 +58,17 @@ class TargetSpec:
 
 
 LINEAR = TargetSpec()
+
+
+def make_target(
+    kind: str | TargetKind, *, gamma: float = 1.0, y_lo: float = 0.0, y_hi: float = 1.0
+) -> TargetSpec:
+    """The target from user choices, keeping only the parameters its kind uses (MATH §6).
+    Raises ``ValueError`` for an unknown kind or values out of range."""
+    k = TargetKind(kind)
+    params: dict[str, float] = {}
+    if k is TargetKind.GAMMA:
+        params = {"gamma": gamma}
+    elif k is TargetKind.RANGE:
+        params = {"y_lo": y_lo, "y_hi": y_hi}
+    return TargetSpec(k, params)

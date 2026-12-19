@@ -5,27 +5,36 @@ Generated files can be regenerated with ``force``; input files (scans, photos) a
 
 import re
 import shutil
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
 import numpy as np
+from pydantic import ValidationError
 
 from printlab.calibrate.diagnose import diagnose
 from printlab.calibrate.fit import FitError, WedgeFit, fit_measurements
 from printlab.calibrate.profile import build_profile
+from printlab.config import experiments_root
 from printlab.core.target import LINEAR, TargetSpec
 from printlab.io.exif import CAMERA_FORMATS, photo_evidence, sniff_format
 from printlab.io.hashing import sha256_file
 from printlab.io.images import MAX_INPUT_PIXELS, ImageReadError, read_scan, write_tiff
 from printlab.labcard.cards import CardKind, build_card, to_markdown, to_pdf
+from printlab.measure.detect import check_corners
 from printlab.measure.overlay import draw_overlay
 from printlab.measure.run import measure_sheet, to_measurements
 from printlab.measure.sample import RectMM, SamplingError
 from printlab.measure.spaces import SpaceUnavailableError
-from printlab.model.common import MeasurementSpace, Process
-from printlab.model.experiment import ExperimentManifest, FileRecord
+from printlab.model.common import Chain, MeasurementSpace, Process
+from printlab.model.experiment import (
+    EXPERIMENT_ID_PATTERN,
+    ExperimentManifest,
+    FileRecord,
+    StepStatus,
+)
 from printlab.model.layout import SheetLayout
 from printlab.model.measurement import ScanInfo, SheetMeasurements
 from printlab.model.profile import Profile
@@ -118,6 +127,135 @@ def mark_step(manifest: ExperimentManifest, number: str, day: date) -> None:
     raise ExperimentError(f"passo {number} non presente nel manifest")
 
 
+def experiment_folder(experiment_id: str, root: Path | None = None) -> Path:
+    """The folder of an existing experiment under the experiments root. The id must be a plain
+    name: a path (``../x``, ``/x``) would leave the root."""
+    if not re.fullmatch(EXPERIMENT_ID_PATTERN, experiment_id):
+        raise ExperimentError(
+            f"Nome non valido: '{experiment_id}'. Usa lettere, cifre, '-' o '_' (es. CAL-01)."
+        )
+    folder = experiments_root(root) / experiment_id
+    if not folder.is_dir():
+        raise ExperimentError(f"Esperimento non trovato: {folder}. Crealo con 'printlab init'.")
+    return folder
+
+
+def create_experiment(
+    experiment_id: str, process: Process, root: Path | None = None
+) -> tuple[Path, ExperimentManifest]:
+    """Step 1: a new experiment folder with a ``manifest.json`` whose chain is still empty.
+    An existing folder is never overwritten."""
+    if not re.fullmatch(EXPERIMENT_ID_PATTERN, experiment_id):
+        raise ExperimentError(
+            f"Nome non valido: '{experiment_id}'. Usa lettere, cifre, '-' o '_' (es. CAL-01)."
+        )
+    folder = experiments_root(root) / experiment_id
+    if folder.exists():
+        raise ExperimentError(
+            f"La cartella {folder} esiste già: non la sovrascrivo. Scegli un altro nome."
+        )
+    manifest = ExperimentManifest(
+        id=experiment_id, created=_now(), tool_version=__version__, process=process
+    )
+    folder.mkdir(parents=True)
+    save_manifest(folder, manifest)
+    return folder, manifest
+
+
+def list_experiments(root: Path | None = None) -> list[Path]:
+    """Experiment folders (those with a manifest) under the root, sorted by name."""
+    base = experiments_root(root)
+    if not base.is_dir():
+        return []
+    return sorted(
+        (p for p in base.iterdir() if p.is_dir() and (p / MANIFEST).is_file()),
+        key=lambda p: p.name,
+    )
+
+
+def sheet_versions(exp_folder: Path) -> list[str]:
+    """Versions of the sheets generated so far (a layout exists), in order: v0, v1..."""
+    return [
+        v
+        for v in (f"v{n}" for n in range(MAX_VERSION + 1))
+        if any((exp_folder / folder_name("sheet", v)).glob("*.layout.json"))
+    ]
+
+
+def measured_versions(exp_folder: Path) -> list[str]:
+    """Versions of the sheets measured so far (``measurements.json`` exists), in order."""
+    return [
+        v
+        for v in (f"v{n}" for n in range(MAX_VERSION + 1))
+        if (exp_folder / folder_name("measure", v) / MEASUREMENTS_FILE).is_file()
+    ]
+
+
+def _validation_message(exc: ValidationError) -> str:
+    parts = [f"{'.'.join(str(x) for x in e['loc'])}: {e['msg']}" for e in exc.errors()]
+    return "valore non valido (" + "; ".join(parts) + ")"
+
+
+def update_chain(exp_folder: Path, fields: Mapping[str, object]) -> ExperimentManifest:
+    """Step 1: fill in (or correct) fields of the chain. Empty texts mean "not filled in yet";
+    ``file_format`` may be given as a partial mapping. The manifest is written only if the whole
+    new chain is valid."""
+    manifest = load_manifest(exp_folder)
+    data = manifest.chain.model_dump()
+    for name, value in fields.items():
+        if name not in Chain.model_fields:
+            raise ExperimentError(f"campo della catena sconosciuto: {name}")
+        if isinstance(value, str):
+            value = value.strip() or None
+        if name == "file_format" and isinstance(value, Mapping):
+            value = {**data["file_format"], **value}
+        data[name] = value
+    try:
+        manifest.chain = Chain.model_validate(data)
+    except ValidationError as exc:
+        raise ExperimentError(_validation_message(exc)) from exc
+    save_manifest(exp_folder, manifest)
+    return manifest
+
+
+def set_step(
+    exp_folder: Path,
+    number: str,
+    *,
+    status: StepStatus,
+    day: date | None = None,
+    notes: str | None = None,
+) -> ExperimentManifest:
+    """Diary: mark a step as done (today, if no day is given), skipped or still to do, and
+    optionally replace its notes."""
+    manifest = load_manifest(exp_folder)
+    step = next((s for s in manifest.steps if s.number == number), None)
+    if step is None:
+        raise ExperimentError(f"passo {number} non presente nel manifest")
+    if day is None and status == step.status:
+        day = step.done_on  # editing only the notes keeps the date already recorded
+    step.status = status
+    if status == "done":
+        step.done_on = day or _now().date()
+    else:
+        step.done_on = day if status == "skipped" else None
+    if notes is not None:
+        step.notes = notes.strip()
+    save_manifest(exp_folder, manifest)
+    return manifest
+
+
+def add_note(exp_folder: Path, text: str) -> ExperimentManifest:
+    """Diary: append a free note to the experiment."""
+    note = text.strip()
+    if not note:
+        raise ExperimentError("la nota è vuota")
+    manifest = load_manifest(exp_folder)
+    manifest.notes = [*manifest.notes, note]
+    save_manifest(exp_folder, manifest)
+    return manifest
+
+
 @dataclass(frozen=True)
 class SheetOutputs:
     folder: Path
@@ -165,7 +303,7 @@ def _copy_photo(exp_folder: Path, photo: Path, out: Path) -> Path:
 def generate_sheet(
     exp_folder: Path,
     *,
-    version: str = "v0",
+    version: str | None = None,
     photo: Path | None = None,
     profile: LoadedProfile | None = None,
     ppi: int | None = None,
@@ -180,8 +318,15 @@ def generate_sheet(
 ) -> SheetOutputs:
     """Step 2a (v0, no curve) or 7a (v1, the profile's curve on wedges and photo): sheet TIFF +
     layout + print card. Format defaults come from the manifest (v0) or from the v0 sheet (v1),
-    so that the two sheets differ only by the curve."""
+    so that the two sheets differ only by the curve.
+
+    ``version``: ``None`` means v0 without a profile, and with a profile the sheet it is printed
+    on (v1 with the profile v0, v2 with the v1...)."""
     manifest = load_manifest(exp_folder)
+    if version is None:
+        version = (
+            "v0" if profile is None else corrected_sheet_version(manifest.id, profile.profile.id)
+        )
     corrected = version_index(version) > 0
     if profile is not None and corrected:
         check_sheet_version(manifest.id, profile.profile.id, version)
@@ -496,6 +641,11 @@ def measure_scan(
         warnings.append(
             "La scansione contiene un profilo ICC: viene ignorato, i valori si usano come sono."
         )
+    if corners is not None:
+        try:
+            corners = check_corners(corners, sc.data.shape[1], sc.data.shape[0])
+        except ValueError as exc:
+            raise ExperimentError(f"angoli manuali: {exc}") from exc
     try:
         result = measure_sheet(
             sc.as_float32(),

@@ -1,48 +1,23 @@
 """Steps 7a-9b end to end on the virtual lab: corrected sheet, verification scan, measure v1."""
 
-from collections.abc import Callable
 from pathlib import Path
 
-import numpy as np
 import pytest
-from numpy.typing import ArrayLike, NDArray
+from tests.e2e.simlab import PPI, print_and_scan
 from typer.testing import CliRunner
 
 from printlab.cli import app
-from printlab.io.images import read_tiff, write_tiff
 from printlab.model.experiment import ExperimentManifest
 from printlab.model.layout import SheetLayout
 from printlab.model.measurement import SheetMeasurements
-from printlab.sim.chain import smooth_s_curve
-from printlab.sim.printing import contact_print
-from printlab.sim.scanner import ScanParams, scan_print
 
 pytestmark = pytest.mark.e2e
 
 runner = CliRunner()
-PPI, DPI = 150, 200
-Response = Callable[[ArrayLike], NDArray[np.float64]]
 
 
 def run(*args: str):  # type: ignore[no-untyped-def]
     return runner.invoke(app, list(args))
-
-
-def print_and_scan(
-    sheet_folder: Path, out: Path, seed: int, response: Response = smooth_s_curve
-) -> Path:
-    """What the user and the lab do with a sheet: contact print (REF_PAPER covered), scan."""
-    layout = SheetLayout.from_json(next(sheet_folder.glob("*.layout.json")).read_bytes())
-    r = layout.patch("REF_PAPER").rect
-    y = contact_print(
-        read_tiff(next(sheet_folder.glob("*_MIRRORED.tif"))),
-        PPI,
-        response,
-        cards=((r.x_mm, r.y_mm, r.w_mm, r.h_mm),),
-    )
-    img = scan_print(y, PPI, np.random.default_rng(seed), ScanParams(dpi=DPI, rotate_deg=0.5))
-    write_tiff(out, img, DPI)
-    return out
 
 
 @pytest.fixture(scope="module")

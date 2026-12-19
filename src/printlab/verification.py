@@ -69,6 +69,24 @@ CURVE_TOLERANCE: Final = 1e-9
 """``p_written`` in the layout is ``c(p)`` of the printed profile, exactly."""
 
 
+# Texts for the user, shared by the CLI and the interface.
+OUTCOME_IT = {
+    "accepted": "VERIFICA SUPERATA",
+    "refine": "DA RAFFINARE",
+    "recheck-exposure": "RICONTROLLA L'ESPOSIZIONE",
+    "keep": "LA CURVA REGGE",
+    "new-calibration": "SERVE UNA CALIBRAZIONE NUOVA",
+}
+NEXT_STEP_IT = {
+    "accepted": "Guarda la foto di prova corretta; se ti convince: printlab promote {profile} "
+    "--photo-ok",
+    "refine": "printlab refine {exp} --sheet {sheet}, poi printlab sheet {exp} --profile "
+    "<nuovo profilo>",
+    "recheck-exposure": "Rifai il tempo base (passo 3) e controlla lampada, distanza, carta, "
+    "chimica; la curva non va toccata.",
+}
+
+
 def _fit(meas: SheetMeasurements, target: TargetSpec) -> WedgeFit:
     try:
         return fit_measurements(meas, target)
